@@ -35,6 +35,12 @@ test("getting off still alerts without the mark, and says so", () => {
   assert.equal(keyAt({ leg: 1, aboard: true }, 9, 1), null);
   assert.equal(keyAt({ leg: 2 }, 9, 0), null);
 });
+test("a later boarding alerts earlier by the walk to it", () => {
+  const t = trip({ leg: 1 });
+  t.legs[1].walkBefore = 600;
+  assert.equal(dueAlert(t, at(8, 7, 59) ), null);
+  assert.equal(dueAlert(t, at(8, 8)).key, "1:board");
+});
 test("times past midnight are not wrapped", () => {
   const t = trip({ aboard: true });
   t.legs = [{ kind: "bus", line: "1", depart: at(23, 50), arrive: at(24, 10), stops: [stop("א"), stop("ב")] }];

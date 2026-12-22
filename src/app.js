@@ -482,7 +482,7 @@ function alertsHtml() {
   return `<div class="alerts">
     ${S.alerts ? `<p><b>ההתראות פועלות.</b> ${system}</p>` : ""}
     ${!S.alerts || permission === "default" ? `<button type="button" class="ghost-btn" id="alertsBtn">הפעלת צליל והתראות</button>` : ""}
-    <p class="note">התראה 5 דק׳ לפני עלייה ו־3 דק׳ לפני ירידה או החלפה, לפי הלוח ולא בזמן אמת. כשהטלפון נעול או האתר סגור אי אפשר לסמוך עליהן.</p></div>`;
+    <p class="note">התראה 5 דק׳ לפני עלייה ו־3 דק׳ לפני ירידה או החלפה (ואם צריך ללכת לתחנה, מוקדם יותר), לפי הלוח ולא בזמן אמת. כשהטלפון נעול או האתר סגור אי אפשר לסמוך עליהן.</p></div>`;
 }
 
 let audio;
@@ -534,7 +534,7 @@ function checkAlerts() {
   }
   if (!t) return;
   const due = dueAlert(t, serviceSeconds(t.date));
-  if (!due) return;
+  if (!due) { if (banner.dataset.key) hideAlert(); return; }
   const fresh = !t.alerted?.includes(due.key);
   if (!fresh && banner.dataset.key !== due.key) return;
   if (fresh) setActive({ ...t, alerted: [...(t.alerted ?? []), due.key] });
@@ -724,7 +724,7 @@ setInterval(checkAlerts, 1000);
 document.addEventListener("visibilitychange", checkAlerts);
 $("#alert button").addEventListener("click", hideAlert);
 // Sound is locked again after a reload; the next tap anywhere unlocks it.
-document.addEventListener("pointerdown", () => { if (S.alerts) { audio ??= new AudioContext(); audio.resume(); } });
+document.addEventListener("click", () => { if (S.alerts) { audio ??= new AudioContext(); audio.resume(); } });
 $("#tabs").addEventListener("click", (e) => {
   const mode = e.target.closest("button")?.dataset.mode;
   if (mode === "active") { if (S.view !== "active") go("active"); } else if (mode) setMode(mode);

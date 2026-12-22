@@ -9,7 +9,7 @@ Owner: Nachman Malka. Reply in Hebrew, short, direct, truth over compliments. Th
 - Not verified: signed-in saving with a real account, a real phone, device location.
 
 ## Alerts and WhatsApp share (done on `redesign`, 22.12.2026; not on live)
-- `src/alerts.js` (pure, tested): banner 5 min before boarding, 3 min before getting off or changing, from the timetable. Sound, vibration and system notification after the button "הפעלת צליל והתראות" (`src/sw.js`, no caching). WhatsApp share link in the active trip.
+- `src/alerts.js` (pure, tested): banner 5 min (plus the walk to the stop) before boarding, 3 min before getting off or changing, from the timetable. Sound, vibration and system notification after the button "הפעלת צליל והתראות" (`src/sw.js`, no caching). WhatsApp share link in the active trip.
 - Checked at 375px with a simulated clock. Not checked on a real phone: sound, vibration, system notification.
 - Limit, told in the UI: not reliable with the phone locked or the tab closed (needs Web Push with a server scheduler, or a native app). Automatic WhatsApp needs the paid Meta platform: owner decides.
 
@@ -23,7 +23,7 @@ Waiting for the owner: publish to live (merge `redesign` into `main`, deploy pro
 - No subagents unless asked. Commit after each finished item.
 
 ## Run, test, deploy
-- `npm run dev` through preview_start "redesign" (`D:\programs\TrafficsRun\.claude\launch.json`, port 5180). Tests: `node --test` (27 pass).
+- `npm run dev` through preview_start "redesign" (`D:\programs\TrafficsRun\.claude\launch.json`, port 5180). Tests: `node --test` (28 pass).
 - Deploys are manual (no Git link): Vercel connector `create_deployment`, teamId `team_DC5BuZCdpkj0DrZtGzGjJHQK`, skipAutoDetectionConfirmation "1", body `{"name":"traffics-run-redesign","project":"traffics-run-redesign","target":"production","gitSource":{"type":"github","org":"natan141312","repo":"traffics-run","ref":"redesign"}}`. Live: name/project `traffics-run`, ref `main`.
 - Verify deployed files against git with curl + cmp; `node ../gtfs/live.mjs` tests the preview API, `../gtfs/prod.mjs` the live one.
 - Scheduled task `traffic-run-schedules-refresh` (Sun/Wed 10:30) commits data to `main` and deploys: merge `origin/main` into `redesign` before new work.

@@ -23,7 +23,8 @@ export function dueAlert(t, now) {
     const boarded = i === t.leg && t.aboard;
     if (!boarded) {
       // The next boarding waits for the previous ride to end, so it never covers the change alert.
-      const from = prev ? Math.max(leg.depart - LEAD.board, i === t.leg ? -Infinity : prev.arrive) : leg.depart - t.walkIn - LEAD.board;
+      const walk = prev ? leg.walkBefore ?? 0 : t.walkIn;
+      const from = Math.max(leg.depart - walk - LEAD.board, prev && i > t.leg ? prev.arrive : -Infinity);
       if (now >= from && now < leg.depart) {
         found = {
           key: `${i}:board`, type: "board", at: leg.depart,
