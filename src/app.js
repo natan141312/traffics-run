@@ -1,5 +1,6 @@
 import { icons } from "./icons.js";
 import * as account from "./account.js";
+import { dueAlert, shareText } from "./alerts.js";
 
 const MODES = {
   moovit: { label: "מוביט", icon: "bus", what: "אוטובוסים", none: "לא נמצא מסלול באוטובוס בלבד." },
@@ -30,7 +31,7 @@ const guestNote = () => (S.account === "ready" && !signedIn()
 const S = {
   view: "home", mode: "hybrid", from: null, to: null, when: null, result: null, trip: null,
   user: null, account: "loading", authMode: "login", routes: [],
-  active: store.get("tr:active", null), recent: store.get("tr:recent", []),
+  active: store.get("tr:active", null), recent: store.get("tr:recent", []), alerts: store.get("tr:alerts", false),
 };
 
 /* ---------- small helpers ---------- */
@@ -460,12 +461,99 @@ function activeHtml() {
       ${!t.aboard && walk >= 60 ? `<p class="hint">${icons.walk}${minutes(walk)} דק׳ הליכה עד התחנה</p>` : ""}
       ${t.aboard && rides > 1 ? `<p class="hint">התחנה שלפני: ${esc(leg.stops.at(-2).name)}</p>` : ""}
     </section>
+    ${alertsHtml()}
     <button type="button" class="confirm ${t.aboard ? "yes" : "no"}" id="aboardBtn" aria-pressed="${t.aboard}">${t.aboard ? icons.check : ""}עליתי</button>
     ${t.aboard ? '<button type="button" class="primary" id="offBtn">ירדתי</button>' : ""}
     ${next ? `<p class="next">אחר כך: ${lineChip(next)} ב־${clock(next.depart)} מ${where(next, next.stops[0])}</p>` : ""}
     ${guestNote()}<p class="note">הסימון ידני. האפליקציה לא עוקבת אחרי המיקום שלך ולא מנחשת.</p>
     ${liveRail(t)}
+    ${shareLink(t)}
     <button type="button" class="text-btn" id="endBtn">ביטול הנסיעה</button></div>`;
+}
+
+/* ---------- alerts and sharing ---------- */
+const shareLink = (t) => `<a class="ghost-btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(shareText(t, location.origin))}">שיתוף בוואטסאפ</a>`;
+
+function alertsHtml() {
+  const permission = "Notification" in window ? Notification.permission : "unsupported";
+  const system = permission === "granted" ? "כולל התראת מערכת."
+    : permission === "denied" ? "התראות המערכת חסומות בדפדפן, אז רק באנר, צליל ורטט."
+    : permission === "default" ? "" : "הדפדפן הזה לא תומך בהתראות מערכת, אז רק באנר, צליל ורטט.";
+  return `<div class="alerts">
+    ${S.alerts ? `<p><b>ההתראות פועלות.</b> ${system}</p>` : ""}
+    ${!S.alerts || permission === "default" ? `<button type="button" class="ghost-btn" id="alertsBtn">הפעלת צליל והתראות</button>` : ""}
+    <p class="note">התראה 5 דק׳ לפני עלייה ו־3 דק׳ לפני ירידה או החלפה, לפי הלוח ולא בזמן אמת. כשהטלפון נעול או האתר סגור אי אפשר לסמוך עליהן.</p></div>`;
+}
+
+let audio;
+function beep() {
+  try {
+    audio ??= new AudioContext();
+    audio.resume();
+    for (const start of [0, 0.3, 0.6]) {
+      const tone = audio.createOscillator(), gain = audio.createGain(), from = audio.currentTime + start;
+      tone.frequency.value = 880;
+      gain.gain.setValueAtTime(0.3, from);
+      gain.gain.exponentialRampToValueAtTime(0.001, from + 0.22);
+      tone.connect(gain).connect(audio.destination);
+      tone.start(from);
+      tone.stop(from + 0.22);
+    }
+  } catch { /* no sound in this browser */ }
+}
+
+async function enableAlerts() {
+  S.alerts = true;
+  store.set("tr:alerts", true);
+  beep();
+  try {
+    if ("Notification" in window && Notification.permission === "default") await Notification.requestPermission();
+    await navigator.serviceWorker?.register("/sw.js");
+  } catch { /* the banner still works */ }
+  refresh("active");
+}
+
+async function notify({ title, body }) {
+  if (!S.alerts) return;
+  beep();
+  navigator.vibrate?.([300, 150, 300]);
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  try {
+    const worker = await navigator.serviceWorker.ready;
+    await worker.showNotification(title, { body, tag: "trip", renotify: true, lang: "he", dir: "rtl", icon: "/icons/icon-192.png" });
+  } catch { /* the banner still works */ }
+}
+
+// The banner sits outside the view, so redraws keep it. It stays until dismissed or its step is marked done.
+function checkAlerts() {
+  const banner = $("#alert"), t = S.active;
+  const shown = banner.dataset.key;
+  if (shown) {
+    const [i, step] = shown.split(":");
+    if (!t || banner.dataset.trip !== tripId(t) || t.leg > +i || (step === "board" && t.leg === +i && t.aboard)) hideAlert();
+  }
+  if (!t) return;
+  const due = dueAlert(t, serviceSeconds(t.date));
+  if (!due) return;
+  const fresh = !t.alerted?.includes(due.key);
+  if (!fresh && banner.dataset.key !== due.key) return;
+  if (fresh) setActive({ ...t, alerted: [...(t.alerted ?? []), due.key] });
+  banner.dataset.key = due.key;
+  banner.dataset.trip = tripId(t);
+  banner.className = `alert ${due.type}`;
+  // Only changed text is written, so a screen reader is not told the same thing every second.
+  for (const [sel, text] of [["b", due.title], ["p", due.body]]) {
+    const el = banner.querySelector(sel);
+    if (el.textContent !== text) el.textContent = text;
+  }
+  banner.hidden = false;
+  if (fresh) notify(due);
+}
+const tripId = (t) => `${t.date} ${t.depart} ${t.arrive} ${t.to.label}`;
+function hideAlert() {
+  const banner = $("#alert");
+  banner.hidden = true;
+  delete banner.dataset.key;
 }
 
 // The whole route under the next step, with a vehicle that moves along it.
@@ -512,14 +600,16 @@ function moveVehicle() {
 
 function bindActive() {
   moveVehicle();
+  $("#alertsBtn")?.addEventListener("click", enableAlerts);
   requestAnimationFrame(() => $("#veh")?.classList.add("glide"));
-  const update = (patch) => { setActive({ ...S.active, ...patch }); render(); };
+  const update = (patch) => { setActive({ ...S.active, ...patch }); render(); checkAlerts(); };
   $("#toSearch")?.addEventListener("click", () => go("home"));
   $("#aboardBtn")?.addEventListener("click", () => { update({ aboard: !S.active.aboard }); $("#aboardBtn").focus(); });
   $("#offBtn")?.addEventListener("click", () => update({ leg: S.active.leg + 1, aboard: false }));
   $("#endBtn")?.addEventListener("click", () => {
     if (S.active.leg < S.active.legs.length && !confirm("לבטל את הנסיעה הפעילה?")) return;
     setActive(null);
+    hideAlert();
     go("home");
   });
 }
@@ -629,6 +719,12 @@ const refresh = (...views) => {
 };
 
 setInterval(() => { if (S.view === "active" && !document.hidden) moveVehicle(); }, 1000);
+// Alerts run on every screen and in a background tab, as far as the browser lets timers run.
+setInterval(checkAlerts, 1000);
+document.addEventListener("visibilitychange", checkAlerts);
+$("#alert button").addEventListener("click", hideAlert);
+// Sound is locked again after a reload; the next tap anywhere unlocks it.
+document.addEventListener("pointerdown", () => { if (S.alerts) { audio ??= new AudioContext(); audio.resume(); } });
 $("#tabs").addEventListener("click", (e) => {
   const mode = e.target.closest("button")?.dataset.mode;
   if (mode === "active") { if (S.view !== "active") go("active"); } else if (mode) setMode(mode);
@@ -652,6 +748,7 @@ account.start({
     S.account = "ready";
     store.set("tr:active", S.active);
     store.set("tr:recent", S.recent);
+    store.set("tr:alerts", S.alerts);
     if (entered && S.view === "account") {
       toast(S.afterSignIn ? "נכנסת. עכשיו אפשר ללחוץ ״שמירה״." : "נכנסת לחשבון.");
       if (S.afterSignIn) { S.afterSignIn = false; return history.back(); }

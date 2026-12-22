@@ -217,6 +217,16 @@ details time{color:var(--soft)}
 .progress .seg.now{position:relative}
 .progress .seg.now::after{content:"";position:absolute;top:50%;inset-inline-start:var(--at,0%);translate:50% -50%;width:18px;height:18px;border-radius:50%;background:var(--brand);border:3px solid #fff;transition:inset-inline-start 1s linear}
 
+.alerts{display:grid;gap:8px}
+a.ghost-btn{text-decoration:none;color:inherit}
+/* the alert banner: change yellow, get off blue, board green */
+.alert{position:fixed;z-index:40;inset-inline:10px;top:calc(10px + env(safe-area-inset-top));max-width:520px;margin:0 auto;display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:16px;background:var(--board);color:#0A122B;box-shadow:0 10px 30px rgba(10,18,43,.4)}
+.alert.change{background:var(--change)}
+.alert.alight{background:var(--alight)}
+.alert div{flex:1;min-width:0}
+.alert b{display:block;font-size:1.3rem;line-height:1.25}
+.alert button{flex:none;min-height:44px;padding:8px 14px;border-radius:12px;background:#0A122B;color:#fff;font-weight:700}
+
 /* account */
 .auth{display:grid;gap:16px}
 .plain-field{display:grid;gap:6px}
