@@ -1,11 +1,14 @@
 // Round-based route search (RAPTOR): round k holds the best arrivals using k rides.
-import { KIND_NAMES, WALK_RADIUS, footpaths, stopsWithin, walkSeconds } from "./net.mjs";
+import { KIND_NAMES, WALK_RADIUS, footpaths, metres, stopsWithin, walkSeconds } from "./net.mjs";
 
 const DAY = 86400;
 const INF = 0x7fffffff;
 const MAX_RIDES = 3; // up to 2 transfers
 const CHANGE = 180; // never offer a change with less than 3 minutes to spare
+const TO_TRAIN = 300; // a missed train costs more than a missed bus
 const HORIZON = 12 * 3600;
+const RAIL = new Set([1]);
+const FEEDER = new Set([0, 2, 3, 4]); // what brings you to the train and away from it
 
 export const MODES = { moovit: [0], train: [1], hybrid: [0, 1, 2, 3, 4] };
 
@@ -50,7 +53,8 @@ function nextStart(net, line, min, day) {
   return best;
 }
 
-function search(net, from, to, day, time, kinds) {
+// Without destinations (to is empty) it covers every stop, and the caller reads the rounds.
+function sweep(net, from, to, day, time, kinds, maxRides) {
   const n = net.stops.length;
   const best = new Int32Array(n).fill(INF);
   const rounds = [{ at: new Int32Array(n).fill(INF) }];
@@ -62,7 +66,7 @@ function search(net, from, to, day, time, kinds) {
   let target = time + HORIZON;
   const found = [];
 
-  for (let k = 1; k <= MAX_RIDES && marked.size; k++) {
+  for (let k = 1; k <= maxRides && marked.size; k++) {
     const prev = rounds[k - 1].at;
     const round = { at: new Int32Array(n).fill(INF), ride: new Map(), walk: new Map() };
     rounds.push(round);
@@ -113,7 +117,108 @@ function search(net, from, to, day, time, kinds) {
     }
     if (goal >= 0) found.push(trace(net, rounds, k, goal, from, to));
   }
-  return found;
+  return { rounds, found };
+}
+const search = (net, from, to, day, time, kinds) => sweep(net, from, to, day, time, kinds, MAX_RIDES).found;
+
+// Rides that bring you to stop s in round k, and the stop where the first one starts.
+function ridesTo(net, rounds, k, s) {
+  const rides = [];
+  for (; k > 0; k--) {
+    if (rounds[k].walk.has(s)) s = rounds[k].walk.get(s);
+    const ride = rounds[k].ride.get(s);
+    rides.unshift(ride);
+    s = net.lineStops[ride[2]];
+  }
+  return { rides, origin: s };
+}
+
+// The round that reaches s best; one more ride has to save more than 5 minutes.
+function bestRound(rounds, s, first) {
+  let best = null;
+  for (let k = first; k < rounds.length; k++) {
+    const at = rounds[k].at[s];
+    if (at !== INF && (!best || at + 300 * (k - best.k) < best.at)) best = { k, at };
+  }
+  return best;
+}
+
+// Stations close to this end of the trip: the train should cover the way, the bus only the gap.
+function nearStations(net, end) {
+  net.stations ??= net.stops.flatMap((_, s) => (net.stopKind[s] === 1 ? [s] : []));
+  const lat = end.place ? net.lat[end.place.stops[0]] : end.lat, lon = end.place ? net.lon[end.place.stops[0]] : end.lon;
+  const list = net.stations.map((s) => [s, metres(lat, lon, net.lat[s], net.lon[s])]).sort((a, b) => a[1] - b[1]);
+  return new Map(list.filter(([, m]) => m <= list[0][1] * 1.5 + 3000).slice(0, 6));
+}
+
+function hybridEnds(net, from, to) {
+  const near = nearStations(net, from), far = nearStations(net, to);
+  for (const [s, m] of [...near]) if (far.has(s)) (far.get(s) < m ? near : far).delete(s); // each station serves one end
+  return { near, far, starts: access(net, from, "hybrid"), ends: access(net, to, "hybrid"), walkIn: access(net, from, "train"), walkOut: access(net, to, "train") };
+}
+
+// One route in three parts: bus (or walk) to a station, train, bus (or walk) to the destination.
+function viaTrain(net, { near, far, starts, ends, walkIn, walkOut }, day, time) {
+  const nowhere = new Map();
+  const first = sweep(net, starts, nowhere, day, time, FEEDER, 2).rounds;
+  const atStation = new Map(), board = new Map();
+  for (const s of near.keys()) {
+    const bus = bestRound(first, s, 1), walk = walkIn.has(s) ? time + walkIn.get(s) : INF;
+    if (!bus && walk === INF) continue;
+    const onFoot = !bus || walk <= bus.at + TO_TRAIN;
+    atStation.set(s, onFoot ? null : bus.k);
+    board.set(s, (onFoot ? walk : bus.at + TO_TRAIN) - time);
+  }
+  const rail = sweep(net, board, nowhere, day, time, RAIL, 2).rounds;
+  const leave = new Map(), via = new Map(), out = [];
+  const build = (s, k, post, walkAfter) => {
+    const train = ridesTo(net, rail, k, s), pre = atStation.get(train.origin);
+    const to = pre ? ridesTo(net, first, pre, train.origin) : null;
+    const rides = [...(to?.rides ?? []), ...train.rides, ...post];
+    if (rides.length <= 5) out.push(tighten(net, { rides, walkIn: to ? starts.get(to.origin) : walkIn.get(train.origin), walkOut: walkAfter }, day));
+  };
+  for (const s of far.keys()) {
+    const got = bestRound(rail, s, 1);
+    if (!got) continue;
+    if (walkOut.has(s)) build(s, got.k, [], walkOut.get(s));
+    for (const [u, sec] of [[s, 0], ...footpaths(net, s)]) {
+      const ready = got.at + sec + CHANGE - time;
+      if (ready < (leave.get(u) ?? INF)) { leave.set(u, ready); via.set(u, [s, got.k]); }
+    }
+  }
+  for (const j of sweep(net, leave, ends, day, time, FEEDER, 2).found) {
+    build(...via.get(net.lineStops[j.rides[0][2]]), j.rides, j.walkOut);
+  }
+  return out;
+}
+
+// Latest start of a trip on this line starting at or before max.
+function lastStart(net, line, max, day) {
+  let best = -INF;
+  for (let shift = -1; shift <= 1; shift++) {
+    const service = day + shift;
+    if (service < 0 || service >= net.days) continue;
+    for (let i = net.tripOff[line + 1] - 1; i >= net.tripOff[line]; i--) {
+      const start = net.tripStart[i] + shift * DAY;
+      if (start <= max && (net.tripMask[i] >> service) & 1) { best = Math.max(best, start); break; }
+    }
+  }
+  return best;
+}
+
+const walkBetween = (net, a, b) => (a === b ? 0 : footpaths(net, a).find(([s]) => s === b)[1]);
+
+// Leave home as late as the same connection allows, instead of waiting at the station.
+function tighten(net, j, day) {
+  const rides = j.rides.map((r) => [...r]);
+  for (let i = rides.length - 2; i >= 0; i--) {
+    const [l, , , off] = rides[i], [nl, nstart, nboard] = rides[i + 1];
+    const spare = net.lines[nl][0] === 1 && net.lines[l][0] !== 1 ? TO_TRAIN : CHANGE;
+    const walk = walkBetween(net, net.lineStops[off], net.lineStops[nboard]);
+    rides[i][1] = Math.max(rides[i][1], lastStart(net, l, nstart + net.lineDep[nboard] - walk - spare - net.lineArr[off], day));
+  }
+  const [l0, start0, board0] = rides[0], [l1, start1, , off1] = rides.at(-1);
+  return { ...j, rides, depart: start0 + net.lineDep[board0] - j.walkIn, arrive: start1 + net.lineArr[off1] + j.walkOut };
 }
 
 function trace(net, rounds, k, goal, from, to) {
@@ -143,13 +248,27 @@ const dominates = (a, b) =>
 
 export function plan(net, { from, to, date, time, mode = "hybrid", limit = 5 }) {
   const day = dayIndex(net, date);
-  const kinds = new Set(MODES[mode]);
   const starts = access(net, from, mode);
   const ends = access(net, to, mode);
+  if (mode === "hybrid") {
+    // The train is the preference. The bus takes over only with no train, or one that takes over twice as long.
+    const parts = hybridEnds(net, from, to);
+    const byTrain = departures((t) => viaTrain(net, parts, day, t), time, limit);
+    const soonest = Math.min(...search(net, starts, ends, day, time, FEEDER).map((j) => j.arrive));
+    if (byTrain.length && Math.min(...byTrain.map((j) => j.arrive)) - time <= (soonest - time) * 2 + 1800) {
+      return byTrain.map((j) => describe(net, j));
+    }
+  }
+  const kinds = new Set(MODES[mode]);
+  return departures((t) => search(net, starts, ends, day, t, kinds), time, limit).map((j) => describe(net, j));
+}
+
+// Asks again just after each departure, and keeps the ones worth showing.
+function departures(find, time, limit) {
   let kept = [];
   let t = time;
   for (let run = 0; run < 10 && kept.length < limit + 2; run++) {
-    const found = search(net, starts, ends, day, t, kinds);
+    const found = find(t);
     if (!found.length) break;
     for (const j of found) {
       if (kept.some((o) => dominates(o, j))) continue;
@@ -162,8 +281,7 @@ export function plan(net, { from, to, date, time, mode = "hybrid", limit = 5 }) 
   return kept
     .filter((j) => j.arrive - j.depart <= quickest * 1.5 + 1200)
     .sort((a, b) => a.arrive - b.arrive || a.rides.length - b.rides.length)
-    .slice(0, limit)
-    .map((j) => describe(net, j));
+    .slice(0, limit);
 }
 
 function describe(net, j) {
@@ -180,7 +298,7 @@ function describe(net, j) {
   });
   for (let i = 1; i < legs.length; i++) {
     const a = net.lineStops[j.rides[i - 1][3]], b = net.lineStops[j.rides[i][2]];
-    legs[i].walkBefore = a === b ? 0 : footpaths(net, a).find(([s]) => s === b)[1];
+    legs[i].walkBefore = walkBetween(net, a, b);
   }
   return { depart: j.depart, arrive: j.arrive, walkIn: j.walkIn, walkOut: j.walkOut, transfers: legs.length - 1, legs };
 }

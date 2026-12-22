@@ -45,3 +45,11 @@ test("bad input is refused", () => {
 test("the clock is Israel's, whatever the server's zone", () => {
   assert.deepEqual(israelNow(new Date("2026-12-22T22:30:00Z")), { date: "2026-12-23", time: 30 * 60 });
 });
+
+test("Safed to a street in Tel Aviv: bus, train, bus as one unbroken route", () => {
+  const { trips } = route({ from: id("תחנה מרכזית צפת"), to: id("כיכר דיזנגוף"), date, time: "08:00" }, net);
+  const kinds = trips[0].legs.map((l) => l.kind);
+  assert.equal(kinds[0], "bus");
+  assert.ok(kinds.includes("train"));
+  assert.equal(kinds.at(-1), "bus");
+});

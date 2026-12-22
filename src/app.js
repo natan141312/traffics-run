@@ -12,10 +12,20 @@ const HERE = "המיקום שלי";
 const $ = (sel) => document.querySelector(sel);
 const view = $("#view");
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+// Signed out, everything works but lasts only until the site is closed. Signed in, it stays on the device.
 const store = {
-  get(key, fallback) { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } },
-  set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private mode: keep going */ } },
+  get(key, fallback) { try { return JSON.parse(sessionStorage.getItem(key) ?? localStorage.getItem(key)) ?? fallback; } catch { return fallback; } },
+  set(key, value) {
+    try {
+      const [use, other] = signedIn() ? [localStorage, sessionStorage] : [sessionStorage, localStorage];
+      use.setItem(key, JSON.stringify(value));
+      if (S.account === "ready") other.removeItem(key);
+    } catch { /* private mode: keep going */ }
+  },
 };
+const signedIn = () => Boolean(S.user?.emailVerified);
+const guestNote = () => (S.account === "ready" && !signedIn()
+  ? '<div class="guest"><p><b>אתה לא מחובר.</b> הכול עובד כרגיל, אבל מסלולים, חיפושים ונסיעה פעילה לא יישמרו אחרי סגירת האתר.</p><button type="button" class="text-btn" data-signin>כניסה</button></div>' : "");
 
 const S = {
   view: "home", mode: "hybrid", from: null, to: null, when: null, result: null, trip: null,
@@ -82,7 +92,7 @@ function homeHtml() {
     <li><button type="button" class="trip-link" data-saved="${esc(r.id)}"><b>${esc(r.name || "מסלול ללא שם")}</b><span>${esc(r.from)} ← ${esc(r.to)}</span></button>
     <button type="button" class="icon-btn" data-remove="${esc(r.id)}" aria-label="מחיקת ${esc(r.name || "המסלול")}">${icons.close}</button></li>`).join("");
   const recent = S.recent.map((r, i) => `
-    <li><button type="button" class="trip-link" data-recent="${i}"><b>${esc(r.to.label)}</b><span>מ${esc(r.from.label)}</span></button></li>`).join("");
+    <li><button type="button" class="trip-link" data-recent="${i}"><b>${esc(r.to.label)}</b><span>מ־${esc(r.from.label)}</span></button></li>`).join("");
   return `
   <section class="search">
     <h1>לאן נוסעים?</h1>
@@ -103,16 +113,18 @@ function homeHtml() {
     </form>
   </section>
   <div class="page">
+    ${guestNote()}
     ${saved ? `<section><h2>המסלולים שלי</h2><ul class="links">${saved}</ul></section>` : ""}
     ${recent ? `<section><h2>חיפושים אחרונים</h2><ul class="links">${recent}</ul></section>` : ""}
     ${!saved && !recent ? `
     <section class="legend"><h2>ככה נראה מסלול</h2>
       ${railHtml([
-        { node: "board", title: "עולים", text: "התחנה, הקו והשעה" },
-        { seg: "bus" },
-        { node: "change", title: "מחליפים", text: "כמה הולכים וכמה זמן יש" },
-        { seg: "train" },
-        { node: "alight", title: "יורדים", text: "התחנה שלך" },
+        { node: "board", title: "עולים", text: S.mode === "hybrid" ? "אוטובוס עד תחנת הרכבת" : "התחנה, הקו והשעה" },
+        { seg: S.mode === "train" ? "train" : "bus" },
+        { node: "change", title: "מחליפים", text: S.mode === "hybrid" ? "רכבת ברוב הדרך" : "כמה הולכים וכמה זמן יש" },
+        { seg: S.mode === "moovit" ? "bus" : "train" },
+        ...(S.mode === "hybrid" ? [{ node: "change", title: "ממשיכים", text: "אוטובוס מהתחנה ליעד" }, { seg: "bus" }] : []),
+        { node: "alight", title: "יורדים", text: "היעד שלך" },
       ])}</section>` : ""}
     <p class="note">הזמנים לפי לוחות הזמנים הרשמיים של משרד התחבורה, ולא זמן אמת. עיכובים וביטולים לא מופיעים.</p>
   </div>`;
@@ -272,7 +284,7 @@ function resultsHtml() {
   const r = S.result ?? {};
   const head = `
     <section class="bar"><button type="button" class="icon-btn" data-back aria-label="חזרה לחיפוש">${icons.back}</button>
-      <div><h1>${esc(S.to?.label)}</h1><p>מ${esc(S.from?.label)}</p></div></section>`;
+      <div><h1>${esc(S.to?.label)}</h1><p>מ־${esc(S.from?.label)}</p></div></section>`;
   const state = (title, text, action = "") => `${head}<div class="page"><div class="state"><h2>${title}</h2><p>${text}</p>${action}</div></div>`;
   if (r.loading) return `${head}<div class="page" aria-busy="true"><p class="sr">מחשב מסלולים</p>${'<div class="result ghost"></div>'.repeat(3)}</div>`;
   if (r.failed) return state("החיפוש לא הושלם", "לא הצלחנו להגיע לשרת. בדוק את החיבור ונסה שוב.", '<button type="button" class="primary" id="retryBtn">חיפוש מחדש</button>');
@@ -281,9 +293,15 @@ function resultsHtml() {
     const other = S.mode !== "hybrid" ? '<button type="button" class="primary" id="hybridBtn">חיפוש אוטובוס ורכבת יחד</button>' : "";
     return state(MODES[S.mode].none, `אין שירות לפי הלוח ב־12 השעות שאחרי ${dayName(r.date)} ${clock(r.time ?? 0)}. נסה שעה אחרת או תחנה קרובה.`, other);
   }
+  if (S.mode === "hybrid") return hybridHtml(r, head);
   const quickest = Math.min(...r.trips.map((t) => t.arrive - t.depart));
+  return `${head}<div class="page"><p class="plan-tag">${icons.clock}לפי הלוח</p>${cardsHtml(r, 0, quickest)}
+    <button type="button" class="ghost-btn" id="laterBtn">יציאות מאוחרות יותר</button></div>`;
+}
+function cardsHtml(r, first, quickest) {
   let shown = "";
-  const rows = r.trips.map((t, i) => {
+  return r.trips.slice(first).map((t, n) => {
+    const i = first + n;
     const day = dayName(r.date, t.depart);
     const sep = day !== shown ? `<h2 class="day">${day}</h2>` : "";
     shown = day;
@@ -296,9 +314,23 @@ function resultsHtml() {
       <span class="meta">${changes(t.transfers)}${walkTotal(t) ? `, ${walkTotal(t)} דק׳ הליכה` : ""}</span>
     </button>`;
   }).join("");
-  return `${head}<div class="page"><p class="plan-tag">${icons.clock}לפי הלוח</p>${rows}
+}
+
+// Hybrid answers with one complete route, drawn in full. Other departures come after it.
+function hybridHtml(r, head) {
+  const t = withEnds(r.trips[0]);
+  const noTrain = !t.legs.some((l) => l.kind === "train");
+  return `${head}<div class="page">
+    <section class="whole"><p class="plan-tag">${icons.clock}${dayName(r.date, t.depart)}, לפי הלוח</p>
+      <p class="big-times"><b>${clock(t.depart)}</b><i aria-hidden="true"></i><span class="sr">עד</span><b>${clock(t.arrive)}</b><span>${duration(t.arrive - t.depart)}</span></p>
+      <p class="legs">${t.legs.map(lineChip).join("")}</p></section>
+    ${noTrain ? '<p class="info">אין רכבת מתאימה בשעה הזאת, אז כל הדרך באוטובוס.</p>' : ""}
+    ${railHtml(tripRows(t))}
+    ${tripActions(t)}
+    ${r.trips.length > 1 ? `<h2 class="more">יציאות נוספות</h2>${cardsHtml(r, 1, 0)}` : ""}
     <button type="button" class="ghost-btn" id="laterBtn">יציאות מאוחרות יותר</button></div>`;
 }
+const withEnds = (t) => ({ ...t, date: S.result.date, from: S.from, to: S.to, mode: S.mode });
 const walkTotal = (t) => Math.round((t.walkIn + t.walkOut + t.legs.reduce((a, l) => a + (l.walkBefore ?? 0), 0)) / 60);
 
 function bindResults() {
@@ -311,9 +343,10 @@ function bindResults() {
     runSearch();
   });
   view.querySelectorAll("[data-trip]").forEach((b) => b.addEventListener("click", () => {
-    S.trip = { ...S.result.trips[b.dataset.trip], date: S.result.date, from: S.from, to: S.to, mode: S.mode };
+    S.trip = withEnds(S.result.trips[b.dataset.trip]);
     go("trip");
   }));
+  if ($("#startBtn")) bindTripActions(withEnds(S.result.trips[0]));
 }
 
 /* ---------- trip ---------- */
@@ -357,20 +390,24 @@ function tripHtml() {
     <p class="big-times"><b>${clock(t.depart)}</b><i aria-hidden="true"></i><span class="sr">עד</span><b>${clock(t.arrive)}</b><span>${duration(t.arrive - t.depart)}</span></p></section>
   <div class="page"><p class="plan-tag">${icons.clock}לפי הלוח</p>
     ${railHtml(tripRows(t))}
-    <div class="actions"><button type="button" class="primary" id="startBtn">התחלת נסיעה</button>
-      ${t.from.id && t.to.id ? `<button type="button" class="ghost-btn" id="saveBtn">${icons.save}שמירה</button>` : ""}</div></div>`;
+    ${tripActions(t)}</div>`;
 }
+const tripActions = (t) => `<div class="actions"><button type="button" class="primary" id="startBtn">התחלת נסיעה</button>
+      ${t.from.id && t.to.id ? `<button type="button" class="ghost-btn" id="saveBtn">${icons.save}${signedIn() ? "שמירה" : "כניסה ושמירה"}</button>` : ""}</div>${guestNote()}`;
 
 function bindTrip() {
   bindBack();
+  bindTripActions(S.trip);
+}
+function bindTripActions(trip) {
   $("#startBtn").addEventListener("click", () => {
     if (S.active && !confirm("יש כבר נסיעה פעילה. להחליף אותה בנסיעה הזאת?")) return;
-    setActive({ ...S.trip, leg: 0, aboard: false });
+    setActive({ ...trip, leg: 0, aboard: false });
     go("active");
   });
   $("#saveBtn")?.addEventListener("click", async (e) => {
-    if (!S.user?.emailVerified) { toast("כדי לשמור מסלול צריך להתחבר."); return go("account"); }
-    const t = S.trip, button = e.currentTarget;
+    if (!signedIn()) { S.afterSignIn = true; toast("מסלולים נשמרים בחשבון. התחבר, ואז אפשר לשמור."); return go("account"); }
+    const t = trip, button = e.currentTarget;
     button.disabled = true;
     try {
       await account.saveRoute({
@@ -425,7 +462,7 @@ function activeHtml() {
     <button type="button" class="confirm ${t.aboard ? "yes" : "no"}" id="aboardBtn" aria-pressed="${t.aboard}">${t.aboard ? icons.check : ""}עליתי</button>
     ${t.aboard ? '<button type="button" class="primary" id="offBtn">ירדתי</button>' : ""}
     ${next ? `<p class="next">אחר כך: ${lineChip(next)} ב־${clock(next.depart)} מ${where(next, next.stops[0])}</p>` : ""}
-    <p class="note">הסימון ידני. האפליקציה לא עוקבת אחרי המיקום שלך ולא מנחשת.</p>
+    ${guestNote()}<p class="note">הסימון ידני. האפליקציה לא עוקבת אחרי המיקום שלך ולא מנחשת.</p>
     <button type="button" class="text-btn" id="endBtn">ביטול הנסיעה</button></div>`;
 }
 
@@ -536,6 +573,7 @@ function render() {
   view.className = `view-${S.view}`;
   view.innerHTML = html();
   bind();
+  view.querySelector("[data-signin]")?.addEventListener("click", () => go("account"));
   renderFrame();
 }
 // Background updates must not wipe what the person is typing.
@@ -562,11 +600,16 @@ render();
 
 account.start({
   onUser(user) {
-    const signedIn = !S.user?.emailVerified && user?.emailVerified && S.account === "ready";
+    const entered = !S.user?.emailVerified && user?.emailVerified && S.account === "ready";
     S.user = user;
     S.account = "ready";
-    if (signedIn && S.view === "account") toast("נכנסת לחשבון.");
-    if (S.view === "account") render(); else renderFrame();
+    store.set("tr:active", S.active);
+    store.set("tr:recent", S.recent);
+    if (entered && S.view === "account") {
+      toast(S.afterSignIn ? "נכנסת. עכשיו אפשר ללחוץ ״שמירה״." : "נכנסת לחשבון.");
+      if (S.afterSignIn) { S.afterSignIn = false; return history.back(); }
+    }
+    if (S.view === "account") render(); else refresh("home", "results", "trip", "active");
   },
   onRoutes(routes) { S.routes = routes; refresh("home", "account"); },
   onError(error) { toast(account.friendlyError(error)); },

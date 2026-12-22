@@ -81,3 +81,30 @@ test("search: duplicate names stay apart by city, spelling variants match", () =
   assert.equal(normalize("חולון"), normalize("חולונ"));
   assert.deepEqual(searchPlaces(net, "  "), []);
 });
+
+const towns = [...stops, ["ד", "תל אביב", 32.071, 34.791], ["ה", "יפו", 32.05, 34.75]];
+const hybridNet = (trains = [[9.5 * H, ALL], [10.5 * H, ALL]]) => makeNet(towns, [
+  { line: "361", stops: [[0, 0], [1, H]], trips: [[7 * H, ALL], [8 * H, ALL], [9 * H, ALL]] },
+  { kind: 1, line: "", stops: [[2, 0], [3, 1.5 * H]], trips: trains },
+  { line: "18", stops: [[4, 0], [5, 600]], trips: [[11.25 * H, ALL], [12.25 * H, ALL]] },
+  { line: "846", stops: [[0, 0], [5, 2.5 * H]], trips: [[7.25 * H, ALL]] }, // direct bus, arrives first
+]);
+
+test("hybrid is one route, bus then train then bus, even when a direct bus is earlier", () => {
+  const [j] = ask(hybridNet(), "א", "ה", 7 * H);
+  assert.deepEqual(j.legs.map((l) => l.line || l.kind), ["361", "train", "18"]);
+  assert.equal(j.legs.at(-1).stops.at(-1).name, "ה");
+});
+
+test("hybrid leaves as late as the same train allows", () => {
+  assert.equal(ask(hybridNet(), "א", "ה", 7 * H)[0].depart, 8 * H);
+});
+
+test("hybrid without a train that day still gives a full route by bus", () => {
+  const js = ask(hybridNet([[9.5 * H, 1 << 9]]), "א", "ה", 7 * H);
+  assert.deepEqual(js[0].legs.map((l) => l.line), ["846"]);
+});
+
+test("bus mode never includes a train", () => {
+  assert.deepEqual(ask(hybridNet(), "א", "ה", 7 * H, { mode: "moovit" })[0].legs.map((l) => l.line), ["846"]);
+});
