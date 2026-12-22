@@ -4,7 +4,7 @@
 <meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
 <title>Traffics Run — המסלול שלך, בזמן אמת</title>
 <meta name="description" content="Traffics Run — מוביט, רכבת והייבריד במסלול אחד מסודר. המסלולים שלך בלבד."/>
-<meta name="theme-color" content="#06121f"/>
+<meta name="theme-color" content="#0C1826"/>
 <link rel="manifest" href="/manifest.webmanifest"/>
 <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48"/>
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png"/>
@@ -14,13 +14,15 @@
 <meta name="mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
 <meta name="apple-mobile-web-app-title" content="Traffics Run"/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Hebrew:wght@400;500;600;700&display=swap"/>
 <link rel="stylesheet" href="./styles.css"/>
 </head>
 <body>
 <header class="topbar">
   <button class="brand" id="logoBtn" type="button" aria-label="Traffics Run — רענון">
-    <span class="logo" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M8 36C16 12 32 36 40 12" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><circle cx="8" cy="36" r="5" fill="#22c55e"/><circle cx="40" cy="12" r="5" fill="#38bdf8"/></svg></span>
-    <span><strong>Traffics Run</strong><small>מוביט · רכבת · הייבריד</small></span>
+    <span class="logo" aria-hidden="true"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 38 L24 24 L38 10" fill="none" stroke="#EEF3F8" stroke-width="4" stroke-linecap="round"/><circle cx="10" cy="38" r="6" fill="#2FBF71"/><circle cx="24" cy="24" r="6" fill="#F2B530"/><circle cx="38" cy="10" r="6" fill="#3B8EF0"/></svg></span>
+    <span><strong>Traffics Run</strong><small>תחבורה ציבורית במסלול אחד</small></span>
   </button>
   <button id="logoutBtn" class="ghost hidden" type="button">יציאה</button>
 </header>
@@ -30,9 +32,8 @@
 
   <section id="authView" class="hero">
     <div class="hero-copy">
-      <p class="eyebrow">המסלול שלך, בלי בלגן</p>
-      <h1>יודעים בדיוק<br/>איפה עולים.<br/><span>ואיפה יורדים.</span></h1>
-      <p class="lead">מסלול אחד מסודר מהבית ועד היעד — אוטובוס, רכבת והחלפה, בדיאגרמה אחת ברורה. המסלולים נשמרים רק בחשבון שלך.</p>
+            <h1>איפה עולים, איפה מחליפים, איפה יורדים.</h1>
+      <p class="lead">מסלול אחד מסודר מהבית ועד היעד: אוטובוס, רכבת והחלפה בקו אחד ברור. המסלולים נשמרים רק בחשבון שלך.</p>
       <div class="diagram preview" aria-hidden="true">
         <div class="stop done"><i></i><div><b>תחנת יציאה</b><small>עלייה</small></div></div>
         <div class="leg"><span>נסיעה</span></div>
@@ -40,11 +41,11 @@
         <div class="leg"><span>המשך</span></div>
         <div class="stop dest"><i></i><div><b>יעד</b><small>ירידה</small></div></div>
       </div>
-      <p class="honest">חיפוש רכבות ואוטובוסים בזמן אמת עדיין לא מחובר בגרסה החיצונית — המסלולים שאתה שומר הם שלך, והזמנים יסומנו ״לפי הלוח״ עד לחיבור חי.</p>
+      <p class="honest">חיפוש רכבות ואוטובוסים בזמן אמת עדיין לא מחובר בגרסה החיצונית. המסלולים שאתה שומר הם שלך, והזמנים יסומנו ״לפי הלוח״ עד לחיבור חי.</p>
     </div>
 
     <div class="card auth-card">
-      <div class="auth-brand"><span class="logo small"><svg viewBox="0 0 48 48"><path d="M8 36C16 12 32 36 40 12" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><circle cx="8" cy="36" r="5" fill="#22c55e"/><circle cx="40" cy="12" r="5" fill="#38bdf8"/></svg></span><div><b>Traffics Run</b><small>כניסה מאובטחת לחשבון שלך</small></div></div>
+      <div class="auth-brand"><span class="logo small"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 38 L24 24 L38 10" fill="none" stroke="#EEF3F8" stroke-width="4" stroke-linecap="round"/><circle cx="10" cy="38" r="6" fill="#2FBF71"/><circle cx="24" cy="24" r="6" fill="#F2B530"/><circle cx="38" cy="10" r="6" fill="#3B8EF0"/></svg></span><div><b>Traffics Run</b><small>כניסה מאובטחת לחשבון שלך</small></div></div>
       <h2 id="authTitle">ברוך הבא</h2>
       <p id="authHint" class="muted">התחבר עם המייל שלך. משתמש חדש יקבל מייל אימות רשמי מ־Traffics Run.</p>
       <form id="authForm">
@@ -62,11 +63,11 @@
   </section>
 
   <section id="verifyView" class="card verify hidden">
-    <div class="auth-brand"><span class="logo small"><svg viewBox="0 0 48 48"><path d="M8 36C16 12 32 36 40 12" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><circle cx="8" cy="36" r="5" fill="#22c55e"/><circle cx="40" cy="12" r="5" fill="#38bdf8"/></svg></span><div><b>Traffics Run</b><small>אימות כתובת מייל</small></div></div>
+    <div class="auth-brand"><span class="logo small"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 38 L24 24 L38 10" fill="none" stroke="#EEF3F8" stroke-width="4" stroke-linecap="round"/><circle cx="10" cy="38" r="6" fill="#2FBF71"/><circle cx="24" cy="24" r="6" fill="#F2B530"/><circle cx="38" cy="10" r="6" fill="#3B8EF0"/></svg></span><div><b>Traffics Run</b><small>אימות כתובת מייל</small></div></div>
     <h2>נשלח אליך מייל אימות</h2>
     <p>פתח את המייל מ־<b>Traffics Run</b>, לחץ על כפתור האימות, ותחזור אוטומטית לכאן. אם לא רואה אותו, בדוק גם בספאם.</p>
     <ol class="steps"><li>פתח את תיבת המייל</li><li>לחץ ״אימות כתובת המייל״</li><li>חזור לכאן והמסלולים שלך ייפתחו</li></ol>
-    <div class="row"><button id="resendVerifyBtn" class="primary" type="button">שליחה חוזרת של מייל האימות</button><button id="checkVerifyBtn" class="ghost" type="button">אימתי — בדיקה</button></div>
+    <div class="row"><button id="resendVerifyBtn" class="primary" type="button">שליחה חוזרת של מייל האימות</button><button id="checkVerifyBtn" class="ghost" type="button">כבר אימתתי, לבדוק</button></div>
     <p id="verifyMessage" class="message" role="status"></p>
   </section>
 
@@ -93,9 +94,9 @@
     </section>
 
     <section class="card">
-      <div class="row between"><h3>המסלולים שלי</h3><span class="muted small">פרטי · רק אתה רואה</span></div>
+      <div class="row between"><h3>המסלולים שלי</h3><span class="muted small">פרטי, רק אתה רואה</span></div>
       <div id="routesList" class="routes"></div>
-      <div id="emptyRoutes" class="empty"><b>עדיין אין מסלול שמור</b><p>בנה את המסלול הראשון למעלה — הוא יופיע כאן כדיאגרמה מסודרת, תחנה אחרי תחנה.</p></div>
+      <div id="emptyRoutes" class="empty"><b>עדיין אין מסלול שמור</b><p>בנה את המסלול הראשון, והוא יופיע כאן כדיאגרמה מסודרת, תחנה אחרי תחנה.</p></div>
     </section>
   </section>
 </main>
