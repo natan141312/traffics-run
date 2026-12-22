@@ -34,7 +34,7 @@ Picture of success: a person at a stop, phone in one hand, types where they're g
 - C. Routing in the browser. Cheapest, but heavy and slow on simple phones. Rejected.
 
 ## How it works (decided)
-**Data pipeline.** A scheduled GitHub Action runs nightly. It downloads the GTFS, keeps service for today and tomorrow, and writes compact files: a stops index (id, Hebrew name, lat/lon, kind bus/train), routes, and trip patterns with times. Footpaths between stops within 400m are precomputed. The output goes to Vercel Blob storage.
+**Data pipeline.** A scheduled GitHub Action runs nightly. It downloads the GTFS, keeps service for today and tomorrow, and writes compact files: a stops index (id, Hebrew name, lat/lon, kind bus/train), routes, and trip patterns with times. Footpaths between stops within 400m are precomputed. The output (1.78MB for 14 days, measured) ships inside the deployment, so no Blob store is needed (changed after the spike).
 
 **Engine.** `/api/plan?from=&to=&time=&mode=` is a Vercel Function running RAPTOR (round-based public transit routing) with at most 2 transfers. `mode` maps to the bottom nav: מוביט = bus only, רכבת = train only, הייבריד = both. It returns up to 5 itineraries ranked by arrival time, then by number of transfers. `/api/stops?q=` returns name search, and `/api/stops?near=lat,lon` returns the nearest stops.
 
@@ -61,5 +61,5 @@ Exact spacing scale, motion details, file format of the compact data, and the in
 
 ## Owner actions
 1. Firebase Console: add `traffics-run-redesign.vercel.app` to Authorized domains.
-2. Approve creating a Vercel Blob store for the data, plus a deploy token as a GitHub secret for the nightly job.
+2. Allow workflow files to be pushed (`gh auth refresh -s workflow`), so the schedule refresh can run in GitHub Actions.
 3. Connect the production project to the repo's `main` branch in the Vercel dashboard (pending from the previous round).

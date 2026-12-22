@@ -1,0 +1,7 @@
+{
+  "name": "traffics-run",
+  "private": true,
+  "type": "module",
+  "engines": { "node": "24.x" },
+  "scripts": { "test": "node --test", "dev": "node tools/dev.mjs" }
+}

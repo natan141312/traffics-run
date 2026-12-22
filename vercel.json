@@ -1,0 +1,5 @@
+{
+  "outputDirectory": "src",
+  "regions": ["fra1"],
+  "functions": { "api/*.js": { "includeFiles": "data/**", "memory": 1024, "maxDuration": 15 } }
+}

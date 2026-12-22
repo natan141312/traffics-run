@@ -1,0 +1,47 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { BadRequest, israelNow, route, stops } from "../engine/service.mjs";
+import { parseNet } from "../engine/net.mjs";
+
+// Runs against the shipped schedule file, on a date inside its window.
+const net = parseNet(readFileSync("data/net.bin.gz"));
+const date = new Date(Date.parse(net.start) + 3 * 864e5).toISOString().slice(0, 10);
+const id = (q, mode) => ({ id: stops({ q, mode }, net).places[0].id });
+
+test("station search puts the railway station first", () => {
+  assert.equal(stops({ q: "עכו" }, net).places[0].train, true);
+  assert.ok(stops({ q: "עכו", mode: "train" }, net).places.every((p) => p.train));
+});
+
+test("train mode returns only trains, in order, inside the asked time", () => {
+  const { trips } = route({ from: id("עכו", "train"), to: id("השלום", "train"), date, time: "08:00", mode: "train" }, net);
+  assert.ok(trips.length > 0);
+  for (const t of trips) {
+    assert.ok(t.depart >= 8 * 3600 && t.legs.every((l) => l.kind === "train"));
+    for (const l of t.legs) l.stops.reduce((a, b) => (assert.ok(b.time >= a.time), b));
+  }
+});
+
+test("every change leaves at least three minutes plus the walk", () => {
+  const { trips } = route({ from: id("תחנה מרכזית צפת"), to: id("באר שבע מרכז"), date, time: "08:00" }, net);
+  assert.ok(trips.length > 0);
+  for (const t of trips) t.legs.slice(1).forEach((l, i) => assert.ok(l.depart - t.legs[i].arrive >= 180 + l.walkBefore));
+});
+
+test("a date outside the schedule window is reported, not guessed", () => {
+  const r = route({ from: id("עכו"), to: id("השלום"), date: "2031-01-01", time: "08:00" }, net);
+  assert.deepEqual([r.outOfRange, r.trips], [true, []]);
+});
+
+test("bad input is refused", () => {
+  const ok = id("עכו");
+  for (const bad of [{ from: ok, to: { id: "nope" } }, { from: ok, to: ok, mode: "constructor" }, { from: ok, to: ok, date, time: "25:00" }, { from: { lat: 999, lon: 1 }, to: ok }]) {
+    assert.throws(() => route(bad, net), BadRequest);
+  }
+  assert.throws(() => stops({}, net), BadRequest);
+});
+
+test("the clock is Israel's, whatever the server's zone", () => {
+  assert.deepEqual(israelNow(new Date("2026-12-22T22:30:00Z")), { date: "2026-12-23", time: 30 * 60 });
+});
