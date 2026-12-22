@@ -1,4 +1,4 @@
-# Traffics Run
+# Traffic Run
 
 אפליקציית ווב שמאחדת תחבורה ציבורית בישראל למסלול אחד מסודר וברור.
 פרוסה חי: https://traffics-run.vercel.app

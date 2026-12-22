@@ -448,7 +448,7 @@ function accountHtml() {
       <h2>${S.account === "loading" ? "מתחבר…" : "הכניסה לא זמינה כרגע"}</h2>${S.account === "loading" ? "" : "<p>חיפוש המסלולים עובד כרגיל. בדוק את החיבור וטען את הדף מחדש.</p>"}</div></div>`;
   if (S.user && !S.user.emailVerified) return `
     <section class="bar">${back}<div><h1>אימות המייל</h1><p dir="ltr">${esc(S.user.email)}</p></div></section>
-    <div class="page narrow"><p class="lead">שלחנו אליך מייל מ־Traffics Run. נשאר רק לאשר שהכתובת שלך.</p>
+    <div class="page narrow"><p class="lead">שלחנו אליך מייל אימות. נשאר רק לאשר שהכתובת שלך.</p>
       ${railHtml([
         { node: "board", title: "פתח את תיבת המייל", text: "לא רואה? בדוק גם בספאם" }, { seg: "bus" },
         { node: "change", title: "לחץ על קישור האימות" }, { seg: "bus" },

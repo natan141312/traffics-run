@@ -2,7 +2,7 @@
 import { firebaseConfig, isFirebaseConfigured } from "./firebase-config.js";
 
 const SDK = "https://www.gstatic.com/firebasejs/10.12.5/firebase-";
-// Verification and reset emails bring the user back to Traffics Run.
+// Verification and reset emails bring the user back to Traffic Run.
 const actionCodeSettings = { url: "https://traffics-run.vercel.app/?from=email", handleCodeInApp: false };
 
 let A, F, auth, db, stopRoutes, applyUser;
