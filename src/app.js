@@ -1,269 +1,573 @@
-import { firebaseConfig, isFirebaseConfigured } from "./firebase-config.js";
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
-import {
-  getAuth,
-  createUserWithEmailAndPassword,
-  signInWithEmailAndPassword,
-  sendEmailVerification,
-  sendPasswordResetEmail,
-  signOut,
-  onAuthStateChanged,
-  reload
-} from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
-import {
-  getFirestore,
-  collection,
-  addDoc,
-  deleteDoc,
-  doc,
-  onSnapshot,
-  orderBy,
-  query,
-  serverTimestamp
-} from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+import { icons } from "./icons.js";
+import * as account from "./account.js";
 
-const $ = (id) => document.getElementById(id);
-const modeLabels = { moovit: "מוביט", train: "רכבת", hybrid: "הייבריד", active: "נסיעה פעילה" };
-const modeMeta = {
-  moovit: { eyebrow: "מסלול באוטובוס", hint: "תחנת עלייה אחת ברורה, תחנת ירידה אחת ברורה. בלי ניחושים.", leg: "אוטובוס" },
-  train: { eyebrow: "מסלול ברכבת", hint: "עלייה, רציף, החלפה וירידה — בסדר, תחנה אחרי תחנה.", leg: "רכבת" },
-  hybrid: { eyebrow: "אוטובוס + רכבת", hint: "מהמיקום שלך לתחנה, רכבת, ואז אוטובוס המשך — מסלול אחד מחובר.", leg: "אוטובוס ← רכבת" },
-  active: { eyebrow: "הנסיעה שלך עכשיו", hint: "רק המסלול המחובר שלך. סמן עליתי / ירדתי בעצמך — האפליקציה לא מנחשת.", leg: "בדרך" }
+const MODES = {
+  moovit: { label: "מוביט", icon: "bus", what: "אוטובוסים", none: "לא נמצא מסלול באוטובוס בלבד." },
+  train: { label: "רכבת", icon: "train", what: "רכבת ישראל", none: "לא נמצא מסלול ברכבת בלבד." },
+  hybrid: { label: "הייבריד", icon: "hybrid", what: "אוטובוס ורכבת יחד", none: "לא נמצא מסלול." },
 };
-// Branded return: verification / reset emails bring the user back to Traffics Run.
-const actionCodeSettings = {
-  url: "https://traffics-run.vercel.app/?from=email",
-  handleCodeInApp: false
+const KINDS = { bus: "אוטובוס", train: "רכבת", lightrail: "רכבת קלה", cable: "רכבל / כרמלית", taxi: "מונית שירות" };
+const HERE = "המיקום שלי";
+
+const $ = (sel) => document.querySelector(sel);
+const view = $("#view");
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const store = {
+  get(key, fallback) { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } },
+  set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private mode: keep going */ } },
 };
 
-let authMode = "login";
-let currentMode = "moovit";
-let currentUser = null;
-let unsubscribeRoutes = null;
-let auth = null;
-let db = null;
+const S = {
+  view: "home", mode: "hybrid", from: null, to: null, when: null, result: null, trip: null,
+  user: null, account: "loading", authMode: "login", routes: [],
+  active: store.get("tr:active", null), recent: store.get("tr:recent", []),
+};
 
-function show(el, visible) {
-  el.classList.toggle("hidden", !visible);
+/* ---------- small helpers ---------- */
+const clock = (sec) => {
+  const s = ((sec % 86400) + 86400) % 86400;
+  return `${String(Math.floor(s / 3600)).padStart(2, "0")}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}`;
+};
+const minutes = (sec) => Math.max(1, Math.round(sec / 60));
+const duration = (sec) => {
+  const m = minutes(sec), h = Math.floor(m / 60);
+  return h ? `${h}:${String(m % 60).padStart(2, "0")} שע׳` : `${m} דק׳`;
+};
+const placeLabel = (p) => (p.city && !p.name.includes(p.city) ? `${p.name}, ${p.city}` : p.name);
+const changes = (n) => (n === 0 ? "בלי החלפות" : n === 1 ? "החלפה אחת" : `${n} החלפות`);
+const israelToday = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Jerusalem" });
+const israelClock = () => new Date().toLocaleTimeString("sv-SE", { timeZone: "Asia/Jerusalem" }).slice(0, 5);
+const addDays = (date, n) => new Date(Date.parse(date) + n * 864e5).toISOString().slice(0, 10);
+function dayName(date, sec = 0) {
+  const day = addDays(date, Math.floor(sec / 86400));
+  const today = israelToday();
+  if (day === today) return "היום";
+  if (day === addDays(today, 1)) return "מחר";
+  return new Date(`${day}T12:00:00Z`).toLocaleDateString("he-IL", { weekday: "long", day: "numeric", month: "numeric", timeZone: "UTC" });
+}
+const lineChip = (leg) => `<span class="chip ${leg.kind}">${icons[leg.kind]}<b>${leg.line ? esc(leg.line) : KINDS[leg.kind]}</b></span>`;
+
+let toastTimer;
+function toast(text) {
+  $("#toast").textContent = text;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => ($("#toast").textContent = ""), 5000);
 }
 
-function setMessage(id, text) {
-  $(id).textContent = text || "";
+async function api(path, body) {
+  const res = await fetch(`/api/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!res.ok) throw new Error(`${path} ${res.status}`);
+  return res.json();
 }
 
-function friendlyError(error) {
-  const code = error?.code || "";
-  const messages = {
-    "auth/email-already-in-use": "המייל הזה כבר רשום. נסה להתחבר.",
-    "auth/invalid-email": "כתובת המייל לא תקינה.",
-    "auth/weak-password": "הסיסמה חלשה מדי. צריך לפחות 6 תווים.",
-    "auth/user-not-found": "לא נמצא משתמש עם המייל הזה.",
-    "auth/wrong-password": "הסיסמה לא נכונה.",
-    "auth/invalid-credential": "המייל או הסיסמה לא נכונים.",
-    "auth/too-many-requests": "יותר מדי ניסיונות. חכה קצת ונסה שוב.",
-    "permission-denied": "אין הרשאה. בדוק שהמייל אומת ושחוקי Firestore פורסמו."
-  };
-  return messages[code] || error?.message || "משהו השתבש. נסה שוב.";
+function go(name, { replace = false } = {}) {
+  S.view = name;
+  history[replace ? "replaceState" : "pushState"]({ view: name }, "");
+  render();
+  window.scrollTo(0, 0);
+  view.focus({ preventScroll: true });
 }
 
-function updateAuthMode() {
-  const isRegister = authMode === "register";
-  $("authTitle").textContent = isRegister ? "פתיחת חשבון" : "ברוך הבא";
-  $("authHint").textContent = isRegister ? "פתח חשבון עם המייל שלך. נשלח אליך מייל אימות רשמי מ־Traffics Run." : "התחבר עם המייל שלך. המסלולים שלך מחכים רק לך.";
-  $("authSubmit").textContent = isRegister ? "פתיחת חשבון ושליחת אימות" : "כניסה ל־Traffics Run";
-  $("toggleAuthMode").textContent = isRegister ? "כבר יש חשבון? כניסה" : "אין חשבון? פתיחת חשבון";
-  $("passwordInput").autocomplete = isRegister ? "new-password" : "current-password";
-}
+/* ---------- search ---------- */
+const fieldHtml = (key, label, placeholder) => `
+  <div class="field">
+    <label for="${key}">${label}</label>
+    <input id="${key}" data-end="${key}" type="text" role="combobox" aria-expanded="false" aria-controls="${key}List" aria-autocomplete="list"
+      autocomplete="off" enterkeyhint="search" placeholder="${placeholder}" value="${esc(S[key] ? S[key].label : "")}"/>
+    <ul id="${key}List" class="suggest" role="listbox" aria-label="${label}" hidden></ul>
+  </div>`;
 
-function renderRoutes(routes) {
-  const list = $("routesList");
-  list.innerHTML = "";
-  show($("emptyRoutes"), routes.length === 0);
-  for (const route of routes) {
-    const article = document.createElement("article");
-    article.className = "route";
-    const boarded = localStorage.getItem(`boarded:${route.id}`) === "1";
-    article.innerHTML = `
-      <header><h4></h4><span class="badge"></span></header>
-      <div class="diagram">
-        <div class="stop done"><i></i><div><b class="from"></b><small>עלייה</small></div></div>
-        <div class="leg"><span class="leglabel"></span></div>
-        <div class="stop transfer"><i></i><div><b class="note"></b><small>החלפה / הערה</small></div></div>
-        <div class="leg"><span>המשך ליעד</span></div>
-        <div class="stop dest"><i></i><div><b class="to"></b><small>ירידה</small></div></div>
+function homeHtml() {
+  const saved = S.routes.map((r) => `
+    <li><button type="button" class="trip-link" data-saved="${esc(r.id)}"><b>${esc(r.name || "מסלול ללא שם")}</b><span>${esc(r.from)} ← ${esc(r.to)}</span></button>
+    <button type="button" class="icon-btn" data-remove="${esc(r.id)}" aria-label="מחיקת ${esc(r.name || "המסלול")}">${icons.close}</button></li>`).join("");
+  const recent = S.recent.map((r, i) => `
+    <li><button type="button" class="trip-link" data-recent="${i}"><b>${esc(r.to.label)}</b><span>מ${esc(r.from.label)}</span></button></li>`).join("");
+  return `
+  <section class="search">
+    <h1>לאן נוסעים?</h1>
+    <form id="searchForm" novalidate>
+      <div class="ends">
+        ${fieldHtml("from", "מאיפה", "תחנה או עיר")}
+        ${fieldHtml("to", "לאן", "תחנה או עיר")}
+        <button type="button" class="swap" id="swapBtn" aria-label="החלפה בין מוצא ליעד">${icons.swap}</button>
       </div>
-      <div class="confirm-row">
-        <button type="button" class="confirm ${boarded ? "yes" : "no"}" aria-pressed="${boarded}">${boarded ? "✓ עליתי — מסומן" : "✗ עליתי — לא מסומן"}</button>
-        <button type="button" class="delete">מחיקה</button>
-      </div>`;
-    article.querySelector("h4").textContent = route.name || "מסלול ללא שם";
-    article.querySelector(".from").textContent = route.from || "—";
-    article.querySelector(".to").textContent = route.to || "—";
-    article.querySelector(".note").textContent = route.note || "ללא החלפה";
-    article.querySelector(".leglabel").textContent = modeMeta[route.mode]?.leg || "נסיעה";
-    article.querySelector(".badge").textContent = modeLabels[route.mode] || "מסלול";
-    article.querySelector(".confirm").addEventListener("click", (e) => {
-      const next = localStorage.getItem(`boarded:${route.id}`) !== "1";
-      localStorage.setItem(`boarded:${route.id}`, next ? "1" : "0");
-      e.currentTarget.className = `confirm ${next ? "yes" : "no"}`;
-      e.currentTarget.setAttribute("aria-pressed", String(next));
-      e.currentTarget.textContent = next ? "✓ עליתי — מסומן" : "✗ עליתי — לא מסומן";
-    });
-    article.querySelector(".delete").addEventListener("click", async () => {
-      if (!currentUser) return;
-      await deleteDoc(doc(db, "users", currentUser.uid, "routes", route.id));
-    });
-    list.appendChild(article);
-  }
+      <div class="when">
+        <button type="button" class="pill" id="hereBtn">${icons.here}מהמיקום שלי</button>
+        <label class="pill when-pill">${icons.clock}<span id="whenText">${whenText()}</span>
+          <input id="when" type="datetime-local" aria-label="שעת יציאה" value="${S.when ? `${S.when.date}T${S.when.time}` : ""}"/></label>
+        ${S.when ? '<button type="button" class="pill" id="nowBtn">עכשיו</button>' : ""}
+      </div>
+      <p class="form-error" id="searchError" role="alert"></p>
+      <button class="primary" type="submit">חיפוש מסלול</button>
+    </form>
+  </section>
+  <div class="page">
+    ${saved ? `<section><h2>המסלולים שלי</h2><ul class="links">${saved}</ul></section>` : ""}
+    ${recent ? `<section><h2>חיפושים אחרונים</h2><ul class="links">${recent}</ul></section>` : ""}
+    ${!saved && !recent ? `
+    <section class="legend"><h2>ככה נראה מסלול</h2>
+      ${railHtml([
+        { node: "board", title: "עולים", text: "התחנה, הקו והשעה" },
+        { seg: "bus" },
+        { node: "change", title: "מחליפים", text: "כמה הולכים וכמה זמן יש" },
+        { seg: "train" },
+        { node: "alight", title: "יורדים", text: "התחנה שלך" },
+      ])}</section>` : ""}
+    <p class="note">הזמנים לפי לוחות הזמנים הרשמיים של משרד התחבורה, ולא זמן אמת. עיכובים וביטולים לא מופיעים.</p>
+  </div>`;
 }
 
-function watchRoutes(user) {
-  if (unsubscribeRoutes) unsubscribeRoutes();
-  const routesRef = collection(db, "users", user.uid, "routes");
-  const routesQuery = query(routesRef, orderBy("createdAt", "desc"));
-  unsubscribeRoutes = onSnapshot(routesQuery, (snapshot) => {
-    const routes = snapshot.docs.map((item) => ({ id: item.id, ...item.data() }));
-    renderRoutes(routes);
-  }, (error) => {
-    setMessage("routeMessage", friendlyError(error));
+const whenText = () => (S.when ? `${dayName(S.when.date)} ${S.when.time}` : "יוצאים עכשיו");
+
+function bindHome() {
+  bindField("from");
+  bindField("to");
+  $("#searchForm").addEventListener("submit", (e) => { e.preventDefault(); runSearch(); });
+  $("#swapBtn").addEventListener("click", () => { [S.from, S.to] = [S.to, S.from]; render(); });
+  $("#hereBtn").addEventListener("click", useLocation);
+  $("#nowBtn")?.addEventListener("click", () => { S.when = null; render(); });
+  $("#when").addEventListener("click", (e) => { try { e.target.showPicker(); } catch { /* the browser opens its own */ } });
+  $("#when").addEventListener("change", (e) => {
+    const [date, time] = e.target.value.split("T");
+    S.when = time ? { date, time: time.slice(0, 5) } : null;
+    render();
   });
+  view.querySelectorAll("[data-recent]").forEach((b) => b.addEventListener("click", () => {
+    ({ from: S.from, to: S.to } = S.recent[b.dataset.recent]);
+    S.when = null;
+    runSearch();
+  }));
+  view.querySelectorAll("[data-saved]").forEach((b) => b.addEventListener("click", () => openSaved(S.routes.find((r) => r.id === b.dataset.saved))));
+  view.querySelectorAll("[data-remove]").forEach((b) => b.addEventListener("click", async () => {
+    if (!confirm("למחוק את המסלול השמור?")) return;
+    try { await account.removeRoute(b.dataset.remove); toast("המסלול נמחק."); } catch (error) { toast(account.friendlyError(error)); }
+  }));
 }
 
-function renderUser(user) {
-  currentUser = user;
-  const signedIn = Boolean(user);
-  const verified = Boolean(user?.emailVerified);
+function bindField(key) {
+  const input = $(`#${key}`), list = $(`#${key}List`);
+  let items = [], current = -1, ticket = 0, timer;
+  const close = () => { list.hidden = true; input.setAttribute("aria-expanded", "false"); input.removeAttribute("aria-activedescendant"); current = -1; };
+  const choose = (p) => {
+    S[key] = { id: p.id, label: placeLabel(p) };
+    input.value = S[key].label;
+    ticket++;
+    close();
+    if (key === "from" && !S.to) $("#to").focus();
+  };
+  const mark = (i) => {
+    current = i;
+    [...list.children].forEach((li, n) => li.setAttribute("aria-selected", String(n === i)));
+    if (i >= 0) { input.setAttribute("aria-activedescendant", `${key}-${i}`); list.children[i].scrollIntoView({ block: "nearest" }); }
+  };
+  input.addEventListener("focus", () => input.select());
+  input.addEventListener("input", () => {
+    S[key] = null;
+    clearTimeout(timer);
+    const q = input.value.trim(), mine = ++ticket;
+    if (q.length < 2) return close();
+    timer = setTimeout(async () => {
+      let text;
+      try { items = (await api("stops", { q, mode: S.mode })).places; text = S.mode === "train" ? "לא נמצאה תחנת רכבת בשם הזה" : "לא נמצאה תחנה בשם הזה"; }
+      catch { items = []; text = "אין חיבור לשרת. נסה שוב."; }
+      if (mine !== ticket) return;
+      list.innerHTML = items.length
+        ? items.map((p, i) => `<li id="${key}-${i}" role="option" aria-selected="false">${p.train ? icons.train : icons.bus}<span><b>${esc(p.name)}</b><small>${esc(p.train ? "תחנת רכבת" : p.city)}</small></span></li>`).join("")
+        : `<li class="empty" role="option" aria-disabled="true">${text}</li>`;
+      list.hidden = false;
+      input.setAttribute("aria-expanded", "true");
+      current = -1;
+    }, 160);
+  });
+  input.addEventListener("keydown", (e) => {
+    if (list.hidden || !items.length) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); mark((current + (e.key === "ArrowDown" ? 1 : items.length)) % items.length); }
+    else if (e.key === "Enter") { e.preventDefault(); choose(items[Math.max(current, 0)]); }
+    else if (e.key === "Escape") close();
+  });
+  list.addEventListener("pointerdown", (e) => e.preventDefault()); // keep focus so blur does not close first
+  list.addEventListener("click", (e) => { const li = e.target.closest("li:not(.empty)"); if (li) choose(items[[...list.children].indexOf(li)]); });
+  input.addEventListener("blur", close);
+}
 
-  show($("logoutBtn"), signedIn);
-  show($("authView"), !signedIn);
-  show($("verifyView"), signedIn && !verified);
-  show($("appView"), signedIn && verified);
-  show($("bottomNav"), signedIn && verified);
+function useLocation() {
+  if (!navigator.geolocation) return toast("הדפדפן לא תומך במיקום. בחר תחנה מהרשימה.");
+  toast("מאתר את המיקום שלך…");
+  navigator.geolocation.getCurrentPosition(
+    ({ coords }) => { S.from = { lat: coords.latitude, lon: coords.longitude, label: HERE }; toast(""); if (S.view === "home") render(); },
+    () => toast("אין גישה למיקום. אפשר לאשר בהגדרות הדפדפן או לבחור תחנה."),
+    { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
+  );
+}
 
-  if (signedIn && verified) {
-    watchRoutes(user);
-  } else if (unsubscribeRoutes) {
-    unsubscribeRoutes();
-    unsubscribeRoutes = null;
-    renderRoutes([]);
+let searchTicket = 0;
+async function runSearch() {
+  // Text that was typed but not picked from the list: take it only when it names one clear place.
+  for (const key of ["from", "to"]) {
+    const typed = $(`#${key}`)?.value.trim();
+    if (S[key] || !typed) continue;
+    S[key] = await resolvePlace(typed);
   }
+  const missing = !S.from ? "from" : !S.to ? "to" : null;
+  if (missing) {
+    if (S.view !== "home") go("home");
+    $("#searchError").textContent = missing === "from" ? "בחר מהרשימה מאיפה יוצאים." : "בחר מהרשימה לאן נוסעים.";
+    return $(`#${missing}`).focus();
+  }
+  const mine = ++searchTicket;
+  S.result = { loading: true };
+  go("results", { replace: S.view === "results" });
+  try {
+    const data = await api("plan", { from: endBody(S.from), to: endBody(S.to), mode: S.mode, ...S.when });
+    if (mine !== searchTicket) return;
+    S.result = data;
+    if (S.from.id && S.to.id) {
+      S.recent = [{ from: S.from, to: S.to }, ...S.recent.filter((r) => r.from.id !== S.from.id || r.to.id !== S.to.id)].slice(0, 5);
+      store.set("tr:recent", S.recent);
+    }
+  } catch {
+    if (mine !== searchTicket) return;
+    S.result = { failed: true };
+  }
+  if (S.view === "results") render();
+}
+const endBody = (e) => (e.id ? { id: e.id } : { lat: e.lat, lon: e.lon });
+
+async function resolvePlace(text) {
+  try {
+    const { places } = await api("stops", { q: text, mode: "hybrid" });
+    const same = places.filter((p) => placeLabel(p) === text);
+    const hit = same.length === 1 ? same[0] : places.length === 1 ? places[0] : null;
+    return hit && { id: hit.id, label: placeLabel(hit) };
+  } catch { return null; }
 }
 
-async function handleAuthSubmit(event) {
-  event.preventDefault();
-  if (!auth) return;
-  const email = $("emailInput").value.trim();
-  const password = $("passwordInput").value;
-  setMessage("authMessage", "עובד...");
+async function openSaved(route) {
+  if (MODES[route.mode]) S.mode = route.mode;
+  [S.from, S.to] = await Promise.all([resolvePlace(route.from), resolvePlace(route.to)]);
+  S.when = null;
+  if (S.from && S.to) return runSearch();
+  render(); // routes typed by hand in the old version may not name a real stop
+  if (!S.from) $("#from").value = route.from;
+  if (!S.to) $("#to").value = route.to;
+  $("#searchError").textContent = "המסלול נשמר בטקסט חופשי. בחר את התחנות מהרשימה.";
+  $(S.from ? "#to" : "#from").focus();
+}
 
-  try {
-    if (authMode === "register") {
-      const credential = await createUserWithEmailAndPassword(auth, email, password);
-      await sendEmailVerification(credential.user, actionCodeSettings);
-      setMessage("authMessage", "החשבון נפתח. שלחנו מייל אימות רשמי מ־Traffics Run — פתח אותו ולחץ על כפתור האימות.");
+/* ---------- results ---------- */
+function stripHtml(trip) {
+  const parts = [];
+  const walk = (sec) => sec >= 60 && parts.push(`<i class="seg walk" style="flex-grow:${sec}"></i>`);
+  walk(trip.walkIn);
+  trip.legs.forEach((leg, i) => {
+    if (i) parts.push('<i class="dot change"></i>');
+    parts.push(`<i class="seg ${leg.kind}" style="flex-grow:${leg.arrive - leg.depart}"></i>`);
+  });
+  walk(trip.walkOut);
+  return `<div class="strip" aria-hidden="true"><i class="dot board"></i>${parts.join("")}<i class="dot alight"></i></div>`;
+}
+
+function resultsHtml() {
+  const r = S.result ?? {};
+  const head = `
+    <section class="bar"><button type="button" class="icon-btn" data-back aria-label="חזרה לחיפוש">${icons.back}</button>
+      <div><h1>${esc(S.to?.label)}</h1><p>מ${esc(S.from?.label)}</p></div></section>`;
+  const state = (title, text, action = "") => `${head}<div class="page"><div class="state"><h2>${title}</h2><p>${text}</p>${action}</div></div>`;
+  if (r.loading) return `${head}<div class="page" aria-busy="true"><p class="sr">מחשב מסלולים</p>${'<div class="result ghost"></div>'.repeat(3)}</div>`;
+  if (r.failed) return state("החיפוש לא הושלם", "לא הצלחנו להגיע לשרת. בדוק את החיבור ונסה שוב.", '<button type="button" class="primary" id="retryBtn">חיפוש מחדש</button>');
+  if (r.outOfRange) return state("התאריך מחוץ ללוח", "יש לנו לוחות זמנים לשבועיים הקרובים בלבד. בחר תאריך קרוב יותר.");
+  if (!r.trips?.length) {
+    const other = S.mode !== "hybrid" ? '<button type="button" class="primary" id="hybridBtn">חיפוש אוטובוס ורכבת יחד</button>' : "";
+    return state(MODES[S.mode].none, `אין שירות לפי הלוח ב־12 השעות שאחרי ${dayName(r.date)} ${clock(r.time ?? 0)}. נסה שעה אחרת או תחנה קרובה.`, other);
+  }
+  const quickest = Math.min(...r.trips.map((t) => t.arrive - t.depart));
+  let shown = "";
+  const rows = r.trips.map((t, i) => {
+    const day = dayName(r.date, t.depart);
+    const sep = day !== shown ? `<h2 class="day">${day}</h2>` : "";
+    shown = day;
+    const tag = t.arrive - t.depart === quickest && r.trips.length > 1 ? '<span class="tag">הכי קצר</span>' : "";
+    return `${sep}<button type="button" class="result" data-trip="${i}">
+      <span class="times"><b>${clock(t.depart)}</b><i aria-hidden="true"></i><span class="sr">עד</span><b>${clock(t.arrive)}</b></span>
+      <span class="dur"><b>${duration(t.arrive - t.depart)}</b>${tag}</span>
+      ${stripHtml(t)}
+      <span class="legs">${t.legs.map(lineChip).join("")}</span>
+      <span class="meta">${changes(t.transfers)}${walkTotal(t) ? `, ${walkTotal(t)} דק׳ הליכה` : ""}</span>
+    </button>`;
+  }).join("");
+  return `${head}<div class="page"><p class="plan-tag">${icons.clock}לפי הלוח</p>${rows}
+    <button type="button" class="ghost-btn" id="laterBtn">יציאות מאוחרות יותר</button></div>`;
+}
+const walkTotal = (t) => Math.round((t.walkIn + t.walkOut + t.legs.reduce((a, l) => a + (l.walkBefore ?? 0), 0)) / 60);
+
+function bindResults() {
+  bindBack();
+  $("#retryBtn")?.addEventListener("click", runSearch);
+  $("#hybridBtn")?.addEventListener("click", () => setMode("hybrid"));
+  $("#laterBtn")?.addEventListener("click", () => {
+    const next = Math.max(...S.result.trips.map((t) => t.depart)) + 60;
+    S.when = { date: addDays(S.result.date, Math.floor(next / 86400)), time: clock(next) };
+    runSearch();
+  });
+  view.querySelectorAll("[data-trip]").forEach((b) => b.addEventListener("click", () => {
+    S.trip = { ...S.result.trips[b.dataset.trip], date: S.result.date, from: S.from, to: S.to, mode: S.mode };
+    go("trip");
+  }));
+}
+
+/* ---------- trip ---------- */
+function railHtml(rows) {
+  return `<ol class="rail">${rows.map((r, i) => (r.node
+    ? `<li class="node ${r.node} ${rows[i + 1]?.seg ? `to ${rows[i + 1].seg}` : ""}"><i aria-hidden="true"></i>${r.time ? `<time>${r.time}</time>` : ""}<div><b>${r.title}</b>${r.text ? `<span>${r.text}</span>` : ""}</div></li>`
+    : `<li class="link ${r.seg}"><i aria-hidden="true"></i>${r.body ? `<div>${r.body}</div>` : ""}</li>`)).join("")}</ol>`;
+}
+const where = (leg, stop) => (leg.kind === "train" ? `תחנת הרכבת ${esc(stop.name)}` : esc(stop.name));
+const platform = (stop) => (stop.platform ? `רציף ${esc(stop.platform)}` : "");
+const walkRow = (sec) => ({ seg: "walk", body: `<p class="ride">${icons.walk}הליכה, ${minutes(sec)} דק׳</p>` });
+
+function tripRows(t) {
+  const rows = [];
+  if (t.walkIn >= 60) rows.push({ node: "start", time: clock(t.depart), title: esc(t.from.label) }, walkRow(t.walkIn));
+  t.legs.forEach((leg, i) => {
+    const first = leg.stops[0], last = leg.stops.at(-1), mid = leg.stops.slice(1, -1);
+    const next = t.legs[i + 1];
+    if (!i || leg.walkBefore >= 60) rows.push({ node: i ? "change" : "board", time: clock(leg.depart), title: where(leg, first), text: [i ? "עולים שוב" : "עולים כאן", platform(first)].filter(Boolean).join(", ") });
+    const count = `${leg.stops.length - 1} ${leg.stops.length === 2 ? "תחנה" : "תחנות"}, ${duration(leg.arrive - leg.depart)}`;
+    rows.push({ seg: leg.kind, body: `<p class="ride">${lineChip(leg)}<span>${leg.headsign ? `לכיוון ${esc(leg.headsign)}` : KINDS[leg.kind]}</span></p>
+      <p class="op">${esc(leg.operator)}</p>
+      ${mid.length ? `<details><summary>${count}</summary><ul>${mid.map((s) => `<li><time>${clock(s.time)}</time>${esc(s.name)}</li>`).join("")}</ul></details>` : `<p class="op">${count}</p>`}` });
+    if (next && next.walkBefore < 60) {
+      const wait = minutes(next.depart - leg.arrive);
+      rows.push({ node: "change", time: clock(leg.arrive), title: where(leg, last), text: [`מחליפים כאן, ${wait} דק׳ עד ${clock(next.depart)}`, platform(next.stops[0])].filter(Boolean).join(", ") });
     } else {
-      await signInWithEmailAndPassword(auth, email, password);
-      setMessage("authMessage", "נכנסת בהצלחה.");
+      rows.push({ node: next ? "change" : "alight", time: clock(leg.arrive), title: where(leg, last), text: next ? "יורדים והולכים להחלפה" : "יורדים כאן" });
+      if (next) rows.push(walkRow(next.walkBefore));
     }
-  } catch (error) {
-    setMessage("authMessage", friendlyError(error));
-  }
-}
-
-async function handleRouteSubmit(event) {
-  event.preventDefault();
-  if (!currentUser?.emailVerified) {
-    setMessage("routeMessage", "צריך לאמת מייל לפני שמירת מסלולים.");
-    return;
-  }
-
-  try {
-    await addDoc(collection(db, "users", currentUser.uid, "routes"), {
-      name: $("routeName").value.trim(),
-      from: $("routeFrom").value.trim(),
-      to: $("routeTo").value.trim(),
-      note: $("routeNote").value.trim(),
-      mode: currentMode,
-      ownerUid: currentUser.uid,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp()
-    });
-    event.target.reset();
-    setMessage("routeMessage", "המסלול נשמר בחשבון שלך בלבד.");
-  } catch (error) {
-    setMessage("routeMessage", friendlyError(error));
-  }
-}
-
-function init() {
-  updateAuthMode();
-  show($("configWarning"), !isFirebaseConfigured);
-
-  if (!isFirebaseConfigured) {
-    setMessage("authMessage", "האפליקציה מוכנה בקוד, אבל חסר קונפיג Firebase אמיתי.");
-    return;
-  }
-
-  const app = initializeApp(firebaseConfig);
-  auth = getAuth(app);
-  db = getFirestore(app);
-
-  $("authForm").addEventListener("submit", handleAuthSubmit);
-  $("routeForm").addEventListener("submit", handleRouteSubmit);
-  $("toggleAuthMode").addEventListener("click", () => {
-    authMode = authMode === "login" ? "register" : "login";
-    updateAuthMode();
-    setMessage("authMessage", "");
   });
-  $("resetPasswordBtn").addEventListener("click", async () => {
-    const email = $("emailInput").value.trim();
-    if (!email) {
-      setMessage("authMessage", "כתוב מייל קודם, ואז לחץ שכחתי סיסמה.");
-      return;
-    }
+  if (t.walkOut >= 60) rows.push(walkRow(t.walkOut), { node: "end", time: clock(t.arrive), title: esc(t.to.label) });
+  return rows;
+}
+
+function tripHtml() {
+  const t = S.trip;
+  return `
+  <section class="bar tall"><button type="button" class="icon-btn" data-back aria-label="חזרה לתוצאות">${icons.back}</button>
+    <div><h1>${esc(t.to.label)}</h1><p>${dayName(t.date, t.depart)}, ${changes(t.transfers)}</p></div>
+    <p class="big-times"><b>${clock(t.depart)}</b><i aria-hidden="true"></i><span class="sr">עד</span><b>${clock(t.arrive)}</b><span>${duration(t.arrive - t.depart)}</span></p></section>
+  <div class="page"><p class="plan-tag">${icons.clock}לפי הלוח</p>
+    ${railHtml(tripRows(t))}
+    <div class="actions"><button type="button" class="primary" id="startBtn">התחלת נסיעה</button>
+      ${t.from.id && t.to.id ? `<button type="button" class="ghost-btn" id="saveBtn">${icons.save}שמירה</button>` : ""}</div></div>`;
+}
+
+function bindTrip() {
+  bindBack();
+  $("#startBtn").addEventListener("click", () => {
+    if (S.active && !confirm("יש כבר נסיעה פעילה. להחליף אותה בנסיעה הזאת?")) return;
+    setActive({ ...S.trip, leg: 0, aboard: false });
+    go("active");
+  });
+  $("#saveBtn")?.addEventListener("click", async (e) => {
+    if (!S.user?.emailVerified) { toast("כדי לשמור מסלול צריך להתחבר."); return go("account"); }
+    const t = S.trip, button = e.currentTarget;
+    button.disabled = true;
     try {
-      await sendPasswordResetEmail(auth, email, actionCodeSettings);
-      setMessage("authMessage", "שלחנו מייל רשמי מ־Traffics Run לאיפוס הסיסמה.");
-    } catch (error) {
-      setMessage("authMessage", friendlyError(error));
-    }
+      await account.saveRoute({
+        name: `${t.from.label} ← ${t.to.label}`, from: t.from.label, to: t.to.label, mode: t.mode,
+        note: t.legs.map((l) => (l.line ? `קו ${l.line}` : KINDS[l.kind])).join(", "),
+      });
+      toast("המסלול נשמר בחשבון שלך.");
+    } catch (error) { button.disabled = false; toast(account.friendlyError(error)); }
   });
-  $("logoutBtn").addEventListener("click", () => signOut(auth));
-  $("resendVerifyBtn").addEventListener("click", async () => {
-    if (!auth.currentUser) return;
-    try {
-      await sendEmailVerification(auth.currentUser, actionCodeSettings);
-      setMessage("verifyMessage", "שלחנו שוב מייל אימות מ־Traffics Run.");
-    } catch (error) {
-      setMessage("verifyMessage", friendlyError(error));
-    }
-  });
-  $("checkVerifyBtn").addEventListener("click", async () => {
-    if (!auth.currentUser) return;
-    await reload(auth.currentUser);
-    renderUser(auth.currentUser);
-    if (!auth.currentUser.emailVerified) {
-      setMessage("verifyMessage", "עדיין לא אומת. פתח את קישור האימות במייל ונסה שוב.");
-    }
-  });
-
-  document.querySelectorAll("#bottomNav button").forEach((button) => {
-    button.addEventListener("click", () => {
-      currentMode = button.dataset.mode;
-      document.querySelectorAll("#bottomNav button").forEach((item) => item.classList.toggle("active", item === button));
-      $("screenTitle").textContent = modeLabels[currentMode];
-      $("screenEyebrow").textContent = modeMeta[currentMode].eyebrow;
-      $("screenHint").textContent = modeMeta[currentMode].hint;
-      $("legLabel").textContent = modeMeta[currentMode].leg;
-    });
-  });
-
-  $("logoBtn").addEventListener("click", () => location.reload());
-  if (new URLSearchParams(location.search).get("from") === "email") {
-    setMessage("authMessage", "חזרת מהמייל של Traffics Run. אם אימתת, התחבר והמסלולים שלך ייפתחו.");
-  }
-  $("screenHint").textContent = modeMeta[currentMode].hint;
-  onAuthStateChanged(auth, renderUser);
 }
 
-init();
+/* ---------- active trip ---------- */
+function setActive(value) {
+  S.active = value;
+  store.set("tr:active", value);
+}
+
+function untilText(t, sec) {
+  const now = israelClock().split(":");
+  const diff = Math.round((Date.parse(addDays(t.date, Math.floor(sec / 86400))) - Date.parse(israelToday())) / 60000)
+    + Math.floor((((sec % 86400) + 86400) % 86400) / 60) - (now[0] * 60 + +now[1]);
+  if (diff > 90) return dayName(t.date, sec);
+  if (diff > 0) return `בעוד ${diff} דק׳`;
+  return diff === 0 ? "עכשיו" : "השעה בלוח עברה";
+}
+
+function activeHtml() {
+  const t = S.active;
+  if (!t) return `
+    <section class="bar"><div><h1>נסיעה פעילה</h1><p>כאן רואים רק את הצעד הבא</p></div></section>
+    <div class="page"><div class="state"><h2>אין נסיעה פעילה</h2><p>חפש מסלול, בחר יציאה ולחץ ״התחלת נסיעה״.</p><button type="button" class="primary" id="toSearch">חיפוש מסלול</button></div></div>`;
+  const total = t.legs.length * 2, step = t.leg * 2 + (t.aboard ? 1 : 0);
+  const head = `<section class="bar"><div><h1>${esc(t.to.label)}</h1><p>הגעה ${clock(t.arrive)}, לפי הלוח</p></div></section>
+    <div class="progress" role="progressbar" aria-label="התקדמות בנסיעה" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${step}">
+      ${t.legs.map((l, i) => `<i class="seg ${l.kind} ${i < t.leg ? "done" : i === t.leg && t.aboard ? "now" : ""}" style="flex-grow:${l.arrive - l.depart}"></i>`).join('<i class="dot change"></i>')}</div>`;
+  if (t.leg >= t.legs.length) return `${head}<div class="page"><section class="step alight"><p class="do">הגעת</p><h2>${esc(t.to.label)}</h2>
+      ${t.walkOut >= 60 ? `<p>נשארו ${minutes(t.walkOut)} דק׳ הליכה.</p>` : ""}</section><button type="button" class="primary" id="endBtn">סיום הנסיעה</button></div>`;
+  const leg = t.legs[t.leg], next = t.legs[t.leg + 1];
+  const stop = t.aboard ? leg.stops.at(-1) : leg.stops[0];
+  const time = t.aboard ? leg.arrive : leg.depart;
+  const walk = t.leg ? leg.walkBefore : t.walkIn;
+  const rides = leg.stops.length - 1;
+  return `${head}<div class="page">
+    <section class="step ${t.aboard ? (next ? "change" : "alight") : "board"}">
+      <p class="do">${t.aboard ? "יורדים ב" : "עולים ב"}</p>
+      <h2>${where(leg, stop)}</h2>
+      <p class="step-time"><b>${clock(time)}</b><span>${untilText(t, time)}<small>לפי הלוח</small></span></p>
+      <div class="step-line">${lineChip(leg)}<span>${t.aboard ? `${rides === 1 ? "תחנה אחת" : `${rides} תחנות`} מהעלייה` : leg.headsign ? `לכיוון ${esc(leg.headsign)}` : ""}</span>${platform(stop) ? `<b class="plat">${platform(stop)}</b>` : ""}</div>
+      ${!t.aboard && walk >= 60 ? `<p class="hint">${icons.walk}${minutes(walk)} דק׳ הליכה עד התחנה</p>` : ""}
+      ${t.aboard && rides > 1 ? `<p class="hint">התחנה שלפני: ${esc(leg.stops.at(-2).name)}</p>` : ""}
+    </section>
+    <button type="button" class="confirm ${t.aboard ? "yes" : "no"}" id="aboardBtn" aria-pressed="${t.aboard}">${t.aboard ? icons.check : ""}עליתי</button>
+    ${t.aboard ? '<button type="button" class="primary" id="offBtn">ירדתי</button>' : ""}
+    ${next ? `<p class="next">אחר כך: ${lineChip(next)} ב־${clock(next.depart)} מ${where(next, next.stops[0])}</p>` : ""}
+    <p class="note">הסימון ידני. האפליקציה לא עוקבת אחרי המיקום שלך ולא מנחשת.</p>
+    <button type="button" class="text-btn" id="endBtn">ביטול הנסיעה</button></div>`;
+}
+
+function bindActive() {
+  const update = (patch) => { setActive({ ...S.active, ...patch }); render(); };
+  $("#toSearch")?.addEventListener("click", () => go("home"));
+  $("#aboardBtn")?.addEventListener("click", () => { update({ aboard: !S.active.aboard }); $("#aboardBtn").focus(); });
+  $("#offBtn")?.addEventListener("click", () => update({ leg: S.active.leg + 1, aboard: false }));
+  $("#endBtn")?.addEventListener("click", () => {
+    if (S.active.leg < S.active.legs.length && !confirm("לבטל את הנסיעה הפעילה?")) return;
+    setActive(null);
+    go("home");
+  });
+}
+
+/* ---------- account ---------- */
+function accountHtml() {
+  const back = `<button type="button" class="icon-btn" data-back aria-label="חזרה">${icons.back}</button>`;
+  if (S.account !== "ready") return `<section class="bar">${back}<div><h1>החשבון שלך</h1></div></section><div class="page"><div class="state">
+      <h2>${S.account === "loading" ? "מתחבר…" : "הכניסה לא זמינה כרגע"}</h2>${S.account === "loading" ? "" : "<p>חיפוש המסלולים עובד כרגיל. בדוק את החיבור וטען את הדף מחדש.</p>"}</div></div>`;
+  if (S.user && !S.user.emailVerified) return `
+    <section class="bar">${back}<div><h1>אימות המייל</h1><p dir="ltr">${esc(S.user.email)}</p></div></section>
+    <div class="page narrow"><p class="lead">שלחנו אליך מייל מ־Traffics Run. נשאר רק לאשר שהכתובת שלך.</p>
+      ${railHtml([
+        { node: "board", title: "פתח את תיבת המייל", text: "לא רואה? בדוק גם בספאם" }, { seg: "bus" },
+        { node: "change", title: "לחץ על קישור האימות" }, { seg: "bus" },
+        { node: "alight", title: "חזור לכאן ולחץ ״אימתתי״" },
+      ])}
+      <p class="form-error" id="accountMessage" role="status"></p>
+      <button type="button" class="primary" id="checkBtn">אימתתי</button>
+      <button type="button" class="ghost-btn" id="resendBtn">שליחת המייל שוב</button>
+      <button type="button" class="text-btn" id="leaveBtn">יציאה מהחשבון</button></div>`;
+  if (S.user) return `
+    <section class="bar">${back}<div><h1>החשבון שלך</h1><p dir="ltr">${esc(S.user.email)}</p></div></section>
+    <div class="page narrow"><p class="lead">${S.routes.length ? `יש לך ${S.routes.length === 1 ? "מסלול שמור אחד" : `${S.routes.length} מסלולים שמורים`}. הם מופיעים במסך החיפוש, ורק אתה רואה אותם.` : "עוד לא שמרת מסלולים. חפש מסלול ולחץ ״שמירה״, והוא יחכה לך במסך החיפוש."}</p>
+      <button type="button" class="ghost-btn" id="leaveBtn">יציאה מהחשבון</button></div>`;
+  const isNew = S.authMode === "register";
+  return `
+    <section class="bar">${back}<div><h1>${isNew ? "פתיחת חשבון" : "כניסה"}</h1><p>המסלולים השמורים שלך, בכל מכשיר</p></div></section>
+    <div class="page narrow"><form id="authForm" class="auth">
+        <div class="plain-field"><label for="email">מייל</label><input id="email" type="email" autocomplete="email" inputmode="email" dir="ltr" required/></div>
+        <div class="plain-field"><label for="password">סיסמה</label><input id="password" type="password" dir="ltr" autocomplete="${isNew ? "new-password" : "current-password"}" minlength="6" required aria-describedby="pwHint"/>
+          ${isNew ? '<small id="pwHint">לפחות 6 תווים</small>' : ""}</div>
+        <p class="form-error" id="accountMessage" role="status"></p>
+        <button type="submit" class="primary">${isNew ? "פתיחת חשבון" : "כניסה"}</button></form>
+      ${isNew ? "" : '<button type="button" class="text-btn" id="resetBtn">שכחתי סיסמה</button>'}
+      <button type="button" class="ghost-btn" id="switchBtn">${isNew ? "יש לי כבר חשבון" : "פתיחת חשבון חדש"}</button>
+      <p class="note">המסלולים שלך פרטיים. אף משתמש אחר לא רואה אותם.</p></div>`;
+}
+
+function bindAccount() {
+  bindBack();
+  const say = (text) => { const el = $("#accountMessage"); if (el) el.textContent = text; };
+  const act = (sel, run) => $(sel)?.addEventListener("click", async (e) => {
+    const button = e.currentTarget;
+    button.disabled = true;
+    try { await run(); } catch (error) { say(account.friendlyError(error)); }
+    button.disabled = false;
+  });
+  $("#authForm")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const button = e.target.querySelector("[type=submit]");
+    button.disabled = true;
+    say("");
+    try { await (S.authMode === "register" ? account.register : account.signIn)($("#email").value.trim(), $("#password").value); }
+    catch (error) { say(account.friendlyError(error)); }
+    button.disabled = false;
+  });
+  $("#switchBtn")?.addEventListener("click", () => { S.authMode = S.authMode === "login" ? "register" : "login"; render(); $("#email").focus(); });
+  act("#resetBtn", async () => {
+    const email = $("#email").value.trim();
+    if (!email) { say("כתוב את המייל שלך למעלה, ואז לחץ שוב."); return $("#email").focus(); }
+    await account.resetPassword(email);
+    say("אם יש חשבון עם המייל הזה, שלחנו אליו קישור לאיפוס.");
+  });
+  act("#resendBtn", async () => { await account.resendVerification(); say("המייל נשלח שוב."); });
+  act("#checkBtn", async () => { if (!(await account.refreshUser())) say("המייל עוד לא אומת. לחץ על הקישור במייל ונסה שוב."); });
+  act("#leaveBtn", account.leave);
+}
+
+/* ---------- frame ---------- */
+function bindBack() {
+  view.querySelector("[data-back]")?.addEventListener("click", () => history.back());
+}
+
+function setMode(mode) {
+  S.mode = mode;
+  if (S.view === "results" && S.from && S.to) return runSearch();
+  if (S.view === "home") return render();
+  go("home");
+}
+
+function renderFrame() {
+  const onActive = S.view === "active";
+  $("#tabs").innerHTML = Object.entries(MODES).map(([key, m]) =>
+    `<button type="button" data-mode="${key}" ${!onActive && S.mode === key ? 'aria-current="true"' : ""}>${icons[m.icon]}<span>${m.label}</span></button>`).join("")
+    + `<button type="button" data-mode="active" ${onActive ? 'aria-current="true"' : ""}>${icons.active}<span>נסיעה פעילה</span>${S.active ? '<i class="live" aria-label="יש נסיעה פעילה"></i>' : ""}</button>`;
+  $("#accountBtn").innerHTML = `${icons.user}<span>${S.user ? "החשבון שלי" : "כניסה"}</span>`;
+}
+
+const VIEWS = {
+  home: [homeHtml, bindHome], results: [resultsHtml, bindResults], trip: [tripHtml, bindTrip],
+  active: [activeHtml, bindActive], account: [accountHtml, bindAccount],
+};
+function render() {
+  if ((S.view === "results" && !S.result) || (S.view === "trip" && !S.trip)) S.view = "home";
+  const [html, bind] = VIEWS[S.view];
+  view.className = `view-${S.view}`;
+  view.innerHTML = html();
+  bind();
+  renderFrame();
+}
+// Background updates must not wipe what the person is typing.
+const refresh = (...views) => {
+  if (views.includes(S.view) && !view.contains(document.activeElement?.closest("input"))) render();
+  else renderFrame();
+};
+
+$("#tabs").addEventListener("click", (e) => {
+  const mode = e.target.closest("button")?.dataset.mode;
+  if (mode === "active") { if (S.view !== "active") go("active"); } else if (mode) setMode(mode);
+});
+$("#homeBtn").addEventListener("click", () => go("home"));
+$("#accountBtn").addEventListener("click", () => S.view !== "account" && go("account"));
+window.addEventListener("popstate", (e) => { S.view = e.state?.view ?? "home"; render(); });
+setInterval(() => { if (S.view === "active" && document.visibilityState === "visible" && !document.activeElement?.closest("#view button")) render(); }, 30000);
+
+const params = new URLSearchParams(location.search);
+const fromEmail = params.get("from") === "email";
+if (fromEmail) { S.view = "account"; toast("חזרת מהמייל. אם אימתת, אפשר להתחבר."); }
+else if (S.active) S.view = "active";
+history.replaceState({ view: S.view }, "", location.pathname);
+render();
+
+account.start({
+  onUser(user) {
+    const signedIn = !S.user?.emailVerified && user?.emailVerified && S.account === "ready";
+    S.user = user;
+    S.account = "ready";
+    if (signedIn && S.view === "account") toast("נכנסת לחשבון.");
+    if (S.view === "account") render(); else renderFrame();
+  },
+  onRoutes(routes) { S.routes = routes; refresh("home", "account"); },
+  onError(error) { toast(account.friendlyError(error)); },
+}).catch(() => { S.account = "failed"; refresh("account"); });

@@ -119,9 +119,9 @@ export function searchPlaces(net, q, { trainOnly = false, limit = 8 } = {}) {
     if (trainOnly && !place.train) continue;
     if (!words.every((w) => place.search.includes(` ${w}`))) continue;
     const exact = normalize(place.name) === words.join(" ");
-    const hub = place.name.startsWith("ת. מרכזית") || place.name.startsWith("מסוף");
+    const hub = place.name.startsWith("ת. מרכזית");
     // Stations and terminals first, then how busy the stop is.
-    hits.push([place, (exact ? 1e7 : 0) + (place.train ? 1e6 : 0) + (hub ? 1e6 : 0) + place.weight]);
+    hits.push([place, (exact ? 5e5 : 0) + (place.train ? 1.2e6 : 0) + (hub ? 1e6 : 0) + place.weight]);
   }
   return hits.sort((a, b) => b[1] - a[1]).slice(0, limit).map(([p]) => publicPlace(p));
 }

@@ -17,7 +17,7 @@ So the file ships with the function: no Blob store, no region split.
 - [x] 1. `tools/build_data.py feed.zip out [date]`: compact schedule file.
 - [x] 2. `engine/net.mjs` (`parseNet`, `searchPlaces`, `nearbyPlaces`), `engine/plan.mjs` (`plan`). Test: `test/engine.test.mjs`.
 - [x] 3. `engine/service.mjs`, `api/plan.js`, `api/stops.js` (POST, so locations stay out of URLs and logs). Test: `test/service.test.mjs`.
-- [ ] 4. Screens: `src/index.html`, `src/styles.css`, `src/app.js` (search, results, trip, active trip), `src/account.js` (Firebase), `src/icons.js`.
+- [x] 4. Screens: `src/index.html`, `src/styles.css`, `src/app.js` (search, results, trip, active trip), `src/account.js` (Firebase), `src/icons.js`.
 - [ ] 5. Verify on mobile and desktop, push, check the preview.
 - [ ] 6. Scheduled data refresh in GitHub Actions (needs the owner's `workflow` permission; schedules run only from `main`).
 

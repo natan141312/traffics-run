@@ -8,14 +8,21 @@
 - הרשמה וכניסה במייל עם אימות (Firebase Authentication).
 - כל משתמש רואה רק את המסלולים שלו (Cloud Firestore, `users/{uid}/routes`).
 - ממשק בעברית RTL, מובייל קודם, ניווט תחתון, manifest ואייקונים למסך הבית.
-- חיפוש בזמן אמת עדיין לא מחובר; זמנים מסומנים "לפי הלוח".
+- חיפוש מסלול אמיתי באוטובוס וברכבת, עד שתי החלפות, על לוחות הזמנים הרשמיים של משרד התחבורה.
+- זמן אמת עדיין לא מחובר; כל זמן מסומן "לפי הלוח".
 
 ## מבנה
 | נתיב | תפקיד |
 |---|---|
 | `src/index.html` | מבנה המסכים |
 | `src/styles.css` | עיצוב |
-| `src/app.js` | לוגיקה: Auth, Firestore, ניווט |
+| `src/app.js` | המסכים: חיפוש, תוצאות, מסלול, נסיעה פעילה, חשבון |
+| `src/account.js` | Firebase: כניסה, אימות מייל, מסלולים שמורים |
+| `src/icons.js` | סט האייקונים |
+| `api/` | פונקציות Vercel: חיפוש תחנה ותכנון מסלול |
+| `engine/` | מנוע המסלולים |
+| `data/net.bin.gz` | לוחות זמנים מכווצים ל־14 יום |
+| `tools/build_data.py` | בניית קובץ הלוחות מקובץ ה־GTFS הרשמי |
 | `src/firebase-config.js` | קונפיג Web של Firebase (ציבורי מעצם הגדרתו, לא סוד) |
 | `src/manifest.webmanifest`, `src/icons/` | התקנה למסך הבית |
 
@@ -26,7 +33,15 @@
 
 ## הרצה מקומית
 ```
-python -m http.server 5180 -d src
+npm run dev    # http://localhost:5180
+npm test
+```
+
+## רענון לוחות הזמנים
+הקובץ מכסה 14 יום, ולכן צריך לרענן אותו לפחות פעם בשבוע:
+```
+curl -o feed.zip https://gtfs.mot.gov.il/gtfsfiles/israel-public-transportation.zip
+python tools/build_data.py feed.zip data/net.bin.gz
 ```
 
 ---

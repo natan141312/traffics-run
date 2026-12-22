@@ -168,7 +168,9 @@ export function plan(net, { from, to, date, time, mode = "hybrid", limit = 5 }) 
 
 function describe(net, j) {
   const legs = j.rides.map(([l, start, board, off]) => {
-    const [kind, line, operator, headsign] = net.lines[l];
+    const [kind, line, operator, sign] = net.lines[l];
+    // Train headsigns in the feed are train numbers; the last station is what people look for.
+    const headsign = kind === 1 ? net.stops[net.lineStops[net.stopOff[l + 1] - 1]][0] : sign;
     const stops = [];
     for (let p = board; p <= off; p++) {
       const [name, city, platform] = net.stops[net.lineStops[p]];
