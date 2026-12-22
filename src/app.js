@@ -1,4 +1,4 @@
-import { emptyArt, icons } from "./icons.js";
+import { art, emptyArt, icons } from "./icons.js";
 import { locate } from "./gps.js";
 import * as account from "./account.js";
 import { dueAlert, shareText } from "./alerts.js";
@@ -70,6 +70,8 @@ function dayName(date, sec = 0) {
   if (day === addDays(today, 1)) return "מחר";
   return new Date(`${day}T12:00:00Z`).toLocaleDateString("he-IL", { weekday: "long", day: "numeric", month: "numeric", timeZone: "UTC" });
 }
+const summary = (t) => `<section class="summary"><p class="big-times"><b>${clock(t.depart)}</b><i aria-hidden="true"></i><span class="sr">עד</span><b>${clock(t.arrive)}</b><span>${duration(t.arrive - t.depart)}</span></p>
+  <p class="legs">${t.legs.map(lineChip).join('<span class="then" aria-hidden="true">←</span>')}</p></section>`;
 const lineChip = (leg) => `<span class="chip ${leg.kind}">${icons[leg.kind]}<b>${leg.line ? esc(leg.line) : KINDS[leg.kind]}</b></span>`;
 
 let toastTimer;
@@ -213,7 +215,7 @@ function bindField(key) {
       catch { items = []; text = "אין חיבור לשרת. נסה שוב."; }
       if (mine !== ticket) return;
       list.innerHTML = items.length
-        ? items.map((p, i) => `<li id="${key}-${i}" role="option" aria-selected="false">${p.train ? icons.train : icons.bus}<span><b>${esc(p.name)}</b><small>${esc(p.train ? "תחנת רכבת" : p.city)}</small></span></li>`).join("")
+        ? items.map((p, i) => `<li id="${key}-${i}" role="option" aria-selected="false">${art(p.train ? "train" : "bus", 36)}<span><b>${esc(p.name)}</b><small>${esc(p.train ? "תחנת רכבת" : p.city)}</small></span></li>`).join("")
         : `<li class="empty" role="option" aria-disabled="true">${text}</li>`;
       list.hidden = false;
       input.setAttribute("aria-expanded", "true");
@@ -314,7 +316,7 @@ function resultsHtml() {
   const head = `
     <section class="bar"><button type="button" class="icon-btn" data-back aria-label="חזרה לחיפוש">${icons.back}</button>
       <div><h1>${esc(S.to?.label)}</h1><p>מ־${esc(S.from?.label)}</p></div></section>`;
-  const state = (title, text, action = "") => `${head}<div class="page"><div class="state">${emptyArt(MODES[S.mode].icon)}<h2>${title}</h2><p>${text}</p>${action}</div></div>`;
+  const state = (title, text, action = "") => `${head}<div class="page"><div class="state">${emptyArt()}<h2>${title}</h2><p>${text}</p>${action}</div></div>`;
   if (r.loading) return `${head}<div class="page" aria-busy="true"><p class="sr">מחשב מסלולים</p>${'<div class="result ghost"></div>'.repeat(3)}</div>`;
   if (r.failed) return state("החיפוש לא הושלם", "לא הצלחנו להגיע לשרת. בדוק את החיבור ונסה שוב.", '<button type="button" class="primary" id="retryBtn">חיפוש מחדש</button>');
   if (r.outOfRange) return state("התאריך מחוץ ללוח", "יש לנו לוחות זמנים לשבועיים הקרובים בלבד. בחר תאריך קרוב יותר.");
@@ -350,9 +352,8 @@ function hybridHtml(r, head) {
   const t = withEnds(r.trips[0]);
   const noTrain = !t.legs.some((l) => l.kind === "train");
   return `${head}<div class="page">
-    <section class="whole"><p class="plan-tag">${icons.clock}${dayName(r.date, t.depart)}, לפי הלוח</p>
-      <p class="big-times"><b>${clock(t.depart)}</b><i aria-hidden="true"></i><span class="sr">עד</span><b>${clock(t.arrive)}</b><span>${duration(t.arrive - t.depart)}</span></p>
-      <p class="legs">${t.legs.map(lineChip).join("")}</p></section>
+    <p class="plan-tag">${icons.clock}${dayName(r.date, t.depart)}, לפי הלוח</p>
+    ${summary(t)}
     ${noTrain ? '<p class="info">אין רכבת מתאימה בשעה הזאת, אז כל הדרך באוטובוס.</p>' : ""}
     ${railHtml(tripRows(t))}
     ${tripActions(t)}
@@ -415,10 +416,11 @@ function tripRows(t) {
 function tripHtml() {
   const t = S.trip;
   return `
-  <section class="bar tall"><button type="button" class="icon-btn" data-back aria-label="חזרה לתוצאות">${icons.back}</button>
-    <div><h1>${esc(t.to.label)}</h1><p>${dayName(t.date, t.depart)}, ${changes(t.transfers)}</p></div>
-    <p class="big-times"><b>${clock(t.depart)}</b><i aria-hidden="true"></i><span class="sr">עד</span><b>${clock(t.arrive)}</b><span>${duration(t.arrive - t.depart)}</span></p></section>
-  <div class="page"><p class="plan-tag">${icons.clock}לפי הלוח</p>
+  <div class="page">
+    <section class="title"><button type="button" class="icon-btn" data-back aria-label="חזרה לתוצאות">${icons.back}</button>
+      <h1>פרטי נסיעה</h1><span class="tag-plan">לוח זמנים מתוכנן</span></section>
+    <p class="note">${esc(t.to.label)}, ${dayName(t.date, t.depart)}, ${changes(t.transfers)}</p>
+    ${summary(t)}
     ${railHtml(tripRows(t))}
     ${tripActions(t)}</div>`;
 }
@@ -469,7 +471,7 @@ function activeHtml() {
   const t = S.active;
   if (!t) return `
     <section class="bar"><div><h1>נסיעה פעילה</h1><p>כאן רואים רק את הצעד הבא</p></div></section>
-    <div class="page"><div class="state">${emptyArt("active")}<h2>אין נסיעה פעילה</h2><p>חפש מסלול, בחר יציאה ולחץ ״התחלת נסיעה״.</p><button type="button" class="primary" id="toSearch">חיפוש מסלול</button></div></div>`;
+    <div class="page"><div class="state">${emptyArt()}<h2>אין נסיעה פעילה</h2><p>נראה שאין לך נסיעה פעילה כרגע.<br>חפש מסלול וצא לדרך!</p><button type="button" class="primary" id="toSearch">חיפוש מסלול</button></div></div>`;
   const total = t.legs.length * 2, step = t.leg * 2 + (t.aboard ? 1 : 0);
   const head = `<section class="bar"><div><h1>${esc(t.to.label)}</h1><p>הגעה ${clock(t.arrive)}, לפי הלוח</p></div></section>
     <div class="progress" role="progressbar" aria-label="התקדמות בנסיעה" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${step}">
@@ -622,7 +624,7 @@ const liveRail = (t) => `<h2>איפה אני במסלול</h2><p class="source" 
   ${t.aboard && t.legs[t.leg] ? `<button type="button" class="ghost-btn" id="gpsBtn" aria-pressed="${gps.watch !== null}">${icons.here}${gps.watch !== null ? "הפסקת השימוש במיקום" : "הזזה לפי המיקום שלי"}</button>` : ""}
   <button type="button" class="ghost-btn" id="demoBtn">${demo ? "עצירת ההדגמה" : "הדגמה: כך הלוגו נע"}</button>
   <div class="live-rail"><ol class="rail">${liveRows(t).map((r) => `<li class="node ${r.node} ${r.to ? `to ${r.to}` : ""}" data-at="${r.at}" data-leg="${r.leg}"><i aria-hidden="true"></i><time>${r.time}</time><div><b>${r.title}</b>${r.text ? `<span>${r.text}</span>` : ""}</div></li>`).join("")}</ol>
-  <span class="trail" id="trail" aria-hidden="true"></span><span class="veh" id="veh" aria-hidden="true"><img src="/icons/mark.svg" alt=""/></span></div>
+  <span class="trail" id="trail" aria-hidden="true"></span><span class="veh" id="veh" aria-hidden="true"><img src="/art/mark.png" alt=""/></span></div>
   <p class="note">המיקום נקרא רק אחרי לחיצה על הכפתור, ונשאר בטלפון. אין כאן מעקב אחרי האוטובוס או הרכבת עצמם.</p>`;
 
 // A fast run through the whole trip, to see the logo travel. Always labelled, never mixed with real position.
@@ -791,22 +793,30 @@ function accountHtml() {
       <button type="button" class="ghost-btn" id="leaveBtn">${icons.logout}יציאה מהחשבון</button></div>`;
   const isNew = S.authMode === "register";
   return `
-    <section class="bar">${back}<div><h1>${isNew ? "פתיחת חשבון" : "כניסה"}</h1><p>המסלולים השמורים שלך, בכל מכשיר</p></div></section>
-    <div class="page narrow">${perks()}${S.google ? '<button type="button" class="google" id="googleBtn"><b aria-hidden="true">G</b>המשך עם Google</button><p class="or">או עם מייל וסיסמה</p>' : ""}<form id="authForm" class="auth">
-        <div class="plain-field"><label for="email">מייל</label><input id="email" type="email" autocomplete="email" inputmode="email" dir="ltr" required/></div>
-        <div class="plain-field"><label for="password">סיסמה</label><input id="password" type="password" dir="ltr" autocomplete="${isNew ? "new-password" : "current-password"}" minlength="6" required aria-describedby="pwHint"/>
+    <div class="page narrow signin">
+      <section class="title">${back}</section>
+      <img class="hero day-only" src="/art/logo.png" width="300" alt="Traffic Run"/><img class="hero night-only" src="/art/logo-night.png" width="300" alt="Traffic Run"/>
+      <h1>${isNew ? "פתיחת חשבון" : "ברוכים הבאים ל-Traffic Run"}</h1>
+      <p class="sub">${isNew ? "כמה פרטים ויוצאים לדרך" : "התחברו כדי להתחיל לנסוע"}</p>
+      ${S.google ? `<button type="button" class="google" id="googleBtn">${GOOGLE_G}המשך עם Google</button><p class="or">או באמצעות אימייל</p>` : ""}
+      <form id="authForm" class="auth">
+        <div class="plain-field"><label class="sr" for="email">מייל</label>${icons.mail}<input id="email" type="email" autocomplete="email" inputmode="email" placeholder="אימייל" required/></div>
+        <div class="plain-field"><label class="sr" for="password">סיסמה</label>${icons.lock}<input id="password" type="password" placeholder="סיסמה" autocomplete="${isNew ? "new-password" : "current-password"}" minlength="6" required aria-describedby="pwHint"/>
+          <button type="button" id="eyeBtn" aria-label="הצגת הסיסמה" aria-pressed="false">${icons.eye}</button>
           ${isNew ? '<small id="pwHint">לפחות 6 תווים</small>' : ""}</div>
         <p class="form-error" id="accountMessage" role="status"></p>
-        <button type="submit" class="primary">${isNew ? "פתיחת חשבון" : "כניסה"}</button></form>
-      ${isNew ? "" : '<button type="button" class="text-btn" id="resetBtn">שכחתי סיסמה</button>'}
+        <button type="submit" class="primary">${isNew ? "פתיחת חשבון" : "התחברות"}</button></form>
+      ${isNew ? "" : '<button type="button" class="text-btn" id="resetBtn">שכחת סיסמה?</button>'}
       <div id="afterReset"></div>
       <button type="button" class="ghost-btn" id="switchBtn">${isNew ? "יש לי כבר חשבון" : "פתיחת חשבון חדש"}</button>
+      ${perks()}
       <p class="note">המסלולים שלך פרטיים. אף משתמש אחר לא רואה אותם.</p>
       ${settingsHtml()}</div>`;
 }
 
-// What signing in adds, shown above the form.
-const perks = () => `<ul class="perks"><li>${icons.save}מסלולים שמורים, בכל מכשיר</li><li>${icons.clock}חיפושים אחרונים שנשמרים</li><li>${icons.active}נסיעה פעילה שלא נעלמת כשסוגרים</li></ul>`;
+const GOOGLE_G = `<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.700 1.2 9.200 3.600l6.900-6.9C35.900 2.400 30.500 0 24 0 14.600 0 6.500 5.400 2.600 13.200l8 6.2C12.400 13.700 17.700 9.500 24 9.500z"/><path fill="#4285F4" d="M47 24.500c0-1.600-.1-3.100-.4-4.500H24v9h12.900c-.6 3-2.300 5.500-4.800 7.200l7.7 6c4.500-4.200 7.200-10.400 7.200-17.700z"/><path fill="#FBBC05" d="M10.500 28.6c-.5-1.400-.8-3-.8-4.600s.3-3.2.8-4.6l-8-6.2C.9 16.500 0 20.100 0 24s.9 7.500 2.600 10.800z"/><path fill="#34A853" d="M24 48c6.500 0 11.900-2.100 15.900-5.800l-7.7-6c-2.2 1.5-4.900 2.300-8.200 2.3-6.3 0-11.6-4.200-13.5-9.9l-8 6.200C6.500 42.600 14.600 48 24 48z"/></svg>`;
+// What signing in adds.
+const perks = () => `<ul class="perks"><li>${icons.save}מסלולים שמורים</li><li>${icons.search}חיפושים אחרונים</li><li>${icons.active}נסיעה פעילה</li></ul>`;
 const THEMES = [["auto", "לפי השמש"], ["day", "יום"], ["night", "לילה"]];
 function settingsHtml() {
   const theme = store.get("tr:theme", "auto");
@@ -848,6 +858,11 @@ function bindAccount() {
   act("#leaveBtn", account.leave);
   bindSaved();
   act("#googleBtn", account.signInGoogle);
+  $("#eyeBtn")?.addEventListener("click", (e) => {
+    const input = $("#password"), shown = input.type === "password";
+    input.type = shown ? "text" : "password";
+    e.currentTarget.setAttribute("aria-pressed", String(shown));
+  });
   $("#photo")?.addEventListener("change", (e) => e.target.files[0] && choosePhoto(e.target.files[0]));
   $("#alertsBtn")?.addEventListener("click", enableAlerts);
   $("#alertsOff")?.addEventListener("click", () => { S.alerts = false; store.set("tr:alerts", false); hideAlert(); render(); });
@@ -884,8 +899,8 @@ function setMode(mode) {
 function renderFrame() {
   const onActive = S.view === "active";
   $("#tabs").innerHTML = Object.entries(MODES).map(([key, m]) =>
-    `<button type="button" data-mode="${key}" ${!onActive && S.mode === key ? 'aria-current="true"' : ""}>${icons[m.icon]}<span>${m.label}</span></button>`).join("")
-    + `<button type="button" data-mode="active" ${onActive ? 'aria-current="true"' : ""}>${icons.active}<span>נסיעה פעילה</span>${S.active ? '<i class="live" aria-label="יש נסיעה פעילה"></i>' : ""}</button>`;
+    `<button type="button" data-mode="${key}" ${!onActive && S.mode === key ? 'aria-current="true"' : ""}>${art(m.icon)}<span>${m.label}</span></button>`).join("")
+    + `<button type="button" data-mode="active" ${onActive ? 'aria-current="true"' : ""}>${art("active")}<span>נסיעה פעילה</span>${S.active ? '<i class="live" aria-label="יש נסיעה פעילה"></i>' : ""}</button>`;
   $("#accountBtn").innerHTML = `${S.user ? `<span class="mini">${avatar()}</span>` : icons.user}<span>${S.user ? "הפרופיל שלי" : "כניסה"}</span>`;
 }
 

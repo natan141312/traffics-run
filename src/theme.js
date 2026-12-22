@@ -34,7 +34,7 @@
       const auto = themeAt(Date.now()), pick = chosen(), until = auto.until;
       const theme = pick === "day" || pick === "night" ? pick : auto.theme;
       document.documentElement.dataset.theme = theme;
-      document.querySelector('meta[name="theme-color"]').content = theme === "night" ? "#0E1730" : "#FFFFFF";
+      document.querySelector('meta[name="theme-color"]').content = theme === "night" ? "#0D1533" : "#FFFFFF";
       clearTimeout(timer);
       timer = setTimeout(apply, until - Date.now() + 1000);
     };

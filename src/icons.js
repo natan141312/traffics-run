@@ -35,13 +35,15 @@ export const icons = {
   auto: svg(line(dot(12, 12, 9)) + accent("M12 3a9 9 0 0 1 0 18Z")),
   share: svg(line("M8.200 10.800 15.800 6.700M8.200 13.200l7.600 4.100") + fill(dot(5.500, 12, 3) + dot(18.500, 18.500, 3)) + accent(dot(18.500, 5.500, 3))),
   logout: svg(line("M13 3.500H6.500a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2H13") + hot("M10.500 12h10M17 8.500l3.500 3.5-3.500 3.500")),
+  mail: svg(line("M3.500 6.500h17v11h-17ZM4 7l8 6.500L20 7")),
+  lock: svg(line("M6 10.500h12v10H6ZM8.500 10.500V7.800a3.500 3.500 0 0 1 7 0v2.7")),
+  eye: svg(line("M2.500 12C5 7.500 8.300 5.800 12 5.800S19 7.500 21.500 12C19 16.500 15.700 18.200 12 18.200S5 16.500 2.500 12Z" + dot(12, 12, 2.800))),
+  search: svg(line(dot(10.500, 10.500, 6.500) + "M15.500 15.500 21 21")),
   back: svg(line("M9 5l7 7-7 7", "currentColor", 2.400)),
   check: svg(line("M5 12.500l4.500 4.500L19 7.500", "currentColor", 2.600)),
   close: svg(line("M6 6l12 12M18 6 6 18", "currentColor", 2.400)),
 };
 
-// Art for empty screens: the three stops of a route, with a vehicle on the way.
-export const emptyArt = (icon) => `<svg class="art" viewBox="0 0 220 76" aria-hidden="true">
-  <path d="M22 56h50c22 0 18-36 42-36h84" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>
-  <g stroke="currentColor" stroke-width="4"><circle cx="22" cy="56" r="10" fill="#43D598"/><circle cx="92" cy="33" r="10" fill="#F6C453"/><circle cx="198" cy="20" r="10" fill="#64A4FF"/></g>
-  <g transform="translate(128 2)"><circle cx="18" cy="18" r="17" fill="#FE7A03"/><g transform="translate(6 6)" color="#0A122B" style="--ic:#fff;--paper-ic:#FE7A03">${icons[icon].replace("<svg ", '<svg width="24" height="24" ')}</g></g></svg>`;
+// The owner's chosen 3D artwork, for places big enough to show it.
+export const art = (name, size = 40) => `<img class="art3d" src="/art/${name}.webp" width="${size}" height="${size}" alt=""/>`;
+export const emptyArt = () => '<img class="scene" src="/art/empty.webp" width="590" height="553" alt=""/>';
