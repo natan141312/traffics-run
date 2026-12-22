@@ -9,7 +9,7 @@
   --panel:#0A122B; --on-ink:#fff; --link:var(--action); --on-go:#fff;
   --edge:#AEBCCC; --field-edge:#8595A8; --hint:#6B7A8F; --hover:#E3EDFB;
   --ln:var(--ink); --gap:var(--card);
-  --tabs:68px;
+  --tabs:68px;--ic:var(--brand);--paper-ic:var(--card);
   font-family:"IBM Plex Sans Hebrew",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
   font-variant-numeric:tabular-nums;color-scheme:light;
 }
@@ -209,11 +209,25 @@ details time{color:var(--soft)}
 .next{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-weight:600}
 
 .live-rail{position:relative}
-.veh{position:absolute;z-index:2;inset-inline-start:11px;width:36px;height:36px;margin-top:-18px;display:grid;place-items:center;border-radius:50%;background:var(--brand);color:#0A122B;border:3px solid var(--card);box-shadow:0 3px 10px rgba(10,18,43,.4);pointer-events:none}
-.veh svg{width:21px;height:21px}
+.live-rail .rail li.node{min-height:52px;align-content:start;padding-bottom:10px}
+.live-rail .rail li.pass{min-height:34px;padding-bottom:6px}
+.live-rail .rail li.pass>i{width:14px;height:14px;margin:3px 6px;border-width:3px;background:var(--card)}
+.live-rail .rail li.pass::after{top:0}
+.live-rail .rail li.pass b{font-weight:500;font-size:.98rem}
+.live-rail .rail li.pass>time{font-size:.9rem;font-weight:400;color:var(--soft)}
+.live-rail .rail .node div span{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.live-rail .rail li.done>i{background:var(--soft);border-color:var(--soft)}
+.live-rail .rail li.done b,.live-rail .rail li.done>time{color:var(--soft);font-weight:400}
+.live-rail .rail li.done::after{opacity:.3}
+.veh{position:absolute;z-index:2;inset-inline-start:7px;width:44px;height:44px;margin-top:-22px;border-radius:50%;background:#0A122B;border:3px solid var(--brand);box-shadow:0 3px 12px rgba(10,18,43,.45);pointer-events:none}
+.veh img{display:block;width:100%;height:100%;border-radius:50%}
 .veh.glide{transition:top 1s linear}
-.veh.moving::after{content:"";position:absolute;inset:-7px;border-radius:50%;border:3px solid var(--brand);animation:pulse 1.6s ease-out infinite}
+.veh.moving::after{content:"";position:absolute;inset:-8px;border-radius:50%;border:3px solid var(--brand);animation:pulse 1.6s ease-out infinite}
 @keyframes pulse{from{opacity:.9;transform:scale(.85)}to{opacity:0;transform:scale(1.35)}}
+.source{justify-self:start;padding:4px 12px;border-radius:999px;border:1.5px solid var(--edge);font-weight:600;font-size:.9rem}
+.source.live-gps{border-color:var(--go);color:var(--go)}
+.next-stop{font-weight:700;font-size:1.08rem}
+.next-stop:empty,.source:empty{display:none}
 .progress .seg.now{position:relative}
 .progress .seg.now::after{content:"";position:absolute;top:50%;inset-inline-start:var(--at,0%);translate:50% -50%;width:18px;height:18px;border-radius:50%;background:var(--brand);border:3px solid #fff;transition:inset-inline-start 1s linear}
 
@@ -264,3 +278,22 @@ a.ghost-btn{text-decoration:none;color:inherit}
   .actions .ghost-btn{min-height:54px}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
+
+/* icons: the accent goes quiet where the background is already a colour, or the icon is tiny */
+.chip,.primary,.confirm,.alert,.bar .icon-btn{--ic:currentColor;--paper-ic:transparent}
+.tabs button:not([aria-current]){--ic:currentColor}
+.tabs button[aria-current] svg{scale:1.12}
+.pill{--paper-ic:var(--ink-2)}
+.pill svg{color:#fff}
+.account-btn svg{width:24px;height:24px}
+.art{width:220px;height:76px;justify-self:center;color:var(--ink)}
+.art svg{width:24px;height:24px}
+.avatar{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:var(--brand);color:#0A122B;font-weight:700;font-size:1.4rem;flex:none}
+.profile-head{gap:4px 12px}
+.name-form{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end}
+.name-form .ghost-btn{width:auto;min-height:54px}
+.perks{display:grid;gap:10px;background:var(--card);border-radius:16px;padding:16px}
+.perks li{display:flex;align-items:center;gap:12px;font-weight:600}
+.choice{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.choice button{display:grid;justify-items:center;gap:4px;min-height:70px;padding:10px 4px;border-radius:14px;border:1.5px solid var(--edge);background:var(--card);font-weight:600}
+.choice button[aria-pressed=true]{border:3px solid var(--action);color:var(--link)}

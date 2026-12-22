@@ -15,13 +15,14 @@ Owner: Nachman Malka. Reply in Hebrew, short, direct, truth over compliments. Th
 - Proposed, needs the owner's yes: Web Push for a locked phone (own VAPID keys, a subscription store, a delayed-job scheduler such as Upstash QStash; Vercel Hobby cron is daily only).
 - Limit, told in the UI: not reliable with the phone locked or the tab closed (needs Web Push with a server scheduler, or a native app). Automatic WhatsApp needs the paid Meta platform: owner decides.
 
-## Next task (owner, 22.12.2026). Alerts version 2d76d08 is on live.
-Owner's words: "העיצוב יותר טוב אבל עדיין לא מספיק לטעמי יש מקומות שזה אייקונים לא וואו ותעשה פרופיל ואז שזה במסלול עובד זה מראה בלייב על הקו שזז בתחנות את הלוגו שלך וזמן אמת"
-Work on `redesign`, preview only, ask before publishing.
-1. Icons and design: review every screen at phone size, day and night, enlarged; redraw the weak ones as one set (tabs, buttons, route, empty states). Show before/after screenshots.
-2. Profile screen (tell the owner this reading): name, email, saved routes, alert settings, day/night choice, sign out. Guests see what signing in adds. Saving stays signed-in only; do not rename stored fields.
-3. Active trip: the moving marker is the owner's logo mark, travelling station by station, stops listed, passed ones marked.
-4. Real time: never invent it. (a) Phone GPS from a button tap, stays on the device, places the marker, labelled "לפי המיקום שלך"; fall back to "לפי הלוח" when unavailable or far from the route. (b) Check with real requests whether real vehicle positions exist (Open Bus Stride API; MoT SIRI needs registration): freshness and coverage, then report. Use only if truly current and labelled; ask before any new account or key.
+## Icons, profile, live logo, phone position (on the preview, 22.12.2026; NOT on live, waiting for the owner's yes)
+- `src/icons.js`: one redrawn family with an accent (`--ic`), own icons for light rail / cable / taxi, art on empty screens.
+- Profile (the account screen): name (Firebase `displayName`), email, saved routes, alerts on/off, theme auto/day/night (`tr:theme`, read by `theme.js`), sign out. Guests see what signing in adds.
+- Active trip: every stop listed, passed ones greyed, the logo mark (`src/icons/mark.svg`) moves between stop dots.
+- Phone position: button on the current ride only, `src/gps.js` (tested), memory only; falls back to the timetable with the reason shown. Trips stored before this have no stop coordinates.
+- Checked at 375px in the preview with a simulated position; the signed-in profile with a temporary stub (no real account, so saving the name is unchecked). Not checked on a real phone.
+- Real vehicle data: Open Bus Stride API (no key, CORS open) has bus positions for 32 operators, but on 22.12 at 20:32 it was about 15 minutes behind, so it is not used. Judge freshness by `siri_snapshot__snapshot_id`, not `recorded_at_time`. MoT SIRI needs registration: the owner's decision. Rail coverage not checked.
+- The `redesign` checkout is the worktree `D:\programs\TrafficsRun\redesign-wt`; `repo` stays on `main`.
 
 ## Rules
 - Work on `redesign`, deploy the preview only. Merge to `main` or deploy production only after the owner approves that change.
@@ -30,7 +31,7 @@ Work on `redesign`, preview only, ask before publishing.
 - No subagents unless asked. Commit after each finished item.
 
 ## Run, test, deploy
-- `npm run dev` through preview_start "redesign" (`D:\programs\TrafficsRun\.claude\launch.json`, port 5180). Tests: `node --test` (28 pass).
+- `npm run dev` through preview_start "redesign" (`D:\programs\TrafficsRun\.claude\launch.json`, serves `redesign-wt`, port 5180). Tests: `node --test` (30 pass).
 - Deploys are manual (no Git link): Vercel connector `create_deployment`, teamId `team_DC5BuZCdpkj0DrZtGzGjJHQK`, skipAutoDetectionConfirmation "1", body `{"name":"traffics-run-redesign","project":"traffics-run-redesign","target":"production","gitSource":{"type":"github","org":"natan141312","repo":"traffics-run","ref":"redesign"}}`. Live: name/project `traffics-run`, ref `main`.
 - Verify deployed files against git with curl + cmp; `node ../gtfs/live.mjs` tests the preview API, `../gtfs/prod.mjs` the live one.
 - Scheduled task `traffic-run-schedules-refresh` (Sun/Wed 10:30) commits data to `main` and deploys: merge `origin/main` into `redesign` before new work.

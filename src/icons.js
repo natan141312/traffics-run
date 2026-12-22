@@ -1,23 +1,47 @@
-// One solid icon family on a 24px grid: filled shapes with cut-outs, so they stay readable at small sizes.
-const solid = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${d}"/></svg>`;
-const line = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="${d}"/></svg>`;
+// One icon family on a 24px grid: solid bodies with cut-outs, 2px round strokes, and one accent part
+// (var(--ic), set in styles.css) so each icon has a focal point.
+const svg = (body) => `<svg viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
+const fill = (d) => `<path fill="currentColor" fill-rule="evenodd" d="${d}"/>`;
+const accent = (d) => `<path fill="var(--ic,currentColor)" d="${d}"/>`;
+const line = (d, color = "currentColor", width = 2) => `<path fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" d="${d}"/>`;
+const hot = (d, width) => line(d, "var(--ic,currentColor)", width);
+const dot = (x, y, r) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
+const lamps = (y, a = 8, b = 16) => fill(dot(a, y, 1.3) + dot(b, y, 1.3)).replace("currentColor", "var(--paper-ic,#fff)") + accent(dot(a, y, 0.9) + dot(b, y, 0.9));
 
 export const icons = {
-  bus: solid("M7 2h10a3 3 0 0 1 3 3v12a2 2 0 0 1-1 1.7V20a1.5 1.5 0 0 1-3 0v-1H8v1a1.5 1.5 0 0 1-3 0v-1.300A2 2 0 0 1 4 17V5a3 3 0 0 1 3-3Zm-.5 4.500v5a.5.5 0 0 0 .5.5h10a.5.5 0 0 0 .5-.5v-5A.5.5 0 0 0 17 6H7a.5.5 0 0 0-.5.5ZM7.750 14a1.250 1.250 0 1 0 0 2.500 1.250 1.250 0 0 0 0-2.500Zm8.500 0a1.250 1.250 0 1 0 0 2.500 1.250 1.250 0 0 0 0-2.500Z"),
-  train: solid("M12 1.500c4.500 0 7.500 3.500 7.500 9V14a4 4 0 0 1-3 3.870l2.200 3.030a1 1 0 0 1-1.600 1.200L15.400 20H8.600l-1.700 2.100a1 1 0 0 1-1.600-1.200l2.200-3.030A4 4 0 0 1 4.500 14v-3.500c0-5.500 3-9 7.500-9Zm0 3c-2.500 0-4.200 1.700-4.700 4.900a.5.5 0 0 0 .5.6h8.400a.5.5 0 0 0 .5-.6c-.5-3.200-2.200-4.900-4.700-4.900ZM8.500 12.750a1.250 1.250 0 1 0 0 2.500 1.250 1.250 0 0 0 0-2.500Zm7 0a1.250 1.250 0 1 0 0 2.500 1.250 1.250 0 0 0 0-2.500Z"),
-  // two stops joined by one bending route
-  hybrid: `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" d="M7 18.500h7.500a3.250 3.250 0 0 0 0-6.500h-5a3.250 3.250 0 0 1 0-6.500H17"/><circle cx="4.500" cy="18.500" r="3.300" fill="currentColor"/><circle cx="19" cy="5.500" r="2.400" fill="none" stroke="currentColor" stroke-width="2.200"/></svg>`,
-  active: solid("M20.700 3.300a1.300 1.300 0 0 1 .3 1.400l-6.200 15.500a1.300 1.300 0 0 1-2.450-.1l-1.900-6.050a.8.8 0 0 0-.5-.5L3.900 11.650a1.300 1.300 0 0 1-.1-2.450L19.300 3a1.300 1.300 0 0 1 1.400.3Z"),
-  walk: solid("M13.500 1.500a2.250 2.250 0 1 1 0 4.500 2.250 2.250 0 0 1 0-4.500ZM11.200 7c1.100-.1 2 .4 2.500 1.300l1 1.700 2.700 1.200a1.200 1.200 0 0 1-1 2.200l-3-1.400-.7-1-.7 3.300 2.300 2.300c.3.300.4.600.5 1l.6 3.700a1.300 1.300 0 0 1-2.600.4l-.5-3.300-2.800-2.700-.7 2.600c-.1.300-.2.500-.4.700l-2.500 3a1.300 1.300 0 0 1-2-1.700l2.300-2.800L8 10.700l-1.300.8-.5 2.200a1.200 1.200 0 0 1-2.400-.5l.7-2.800c.1-.3.3-.6.6-.8l4.200-2.200c.6-.3 1.200-.4 1.900-.4Z"),
-  user: solid("M12 2.500a4.750 4.750 0 1 1 0 9.500 4.750 4.750 0 0 1 0-9.500Zm0 11.500c5 0 8.500 2.600 8.500 5.800 0 1-.8 1.700-1.800 1.700H5.300c-1 0-1.800-.7-1.800-1.700C3.500 16.600 7 14 12 14Z"),
-  here: solid("M12 1a1.200 1.200 0 0 1 1.200 1.200v1.400a8.500 8.500 0 0 1 7.200 7.200h1.400a1.200 1.200 0 0 1 0 2.400h-1.400a8.500 8.500 0 0 1-7.200 7.200v1.400a1.200 1.200 0 0 1-2.400 0v-1.400a8.500 8.500 0 0 1-7.200-7.200H2.200a1.200 1.200 0 0 1 0-2.400h1.400a8.500 8.500 0 0 1 7.200-7.200V2.200A1.200 1.200 0 0 1 12 1Zm0 5a6 6 0 1 0 0 12 6 6 0 0 0 0-12Zm0 2.500a3.500 3.500 0 1 1 0 7 3.500 3.500 0 0 1 0-7Z"),
-  swap: line("M8 4v15m0 0-4-4m4 4 4-4M16 20V5m0 0-4 4m4-4 4 4"),
-  clock: line("M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"),
-  save: line("M6 4.500A1.500 1.500 0 0 1 7.500 3h9A1.500 1.500 0 0 1 18 4.500V21l-6-4.500L6 21Z"),
-  back: line("M9 5l7 7-7 7"),
-  check: line("M5 12.500l4.500 4.500L19 7.500"),
-  close: line("M6 6l12 12M18 6 6 18"),
+  bus: svg(fill("M7 2h10a3.500 3.500 0 0 1 3.500 3.500V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V5.500A3.500 3.500 0 0 1 7 2ZM6 7v5.500h12V7ZM6.700 19h3v2a1.500 1.500 0 0 1-3 0ZM14.300 19h3v2a1.500 1.500 0 0 1-3 0Z")
+    + accent("M8.500 3.600h7a.9.900 0 0 1 0 1.8h-7a.9.900 0 0 1 0-1.8Z") + lamps(15.700)),
+  train: svg(fill("M12 1.500c4.800 0 7.500 3.300 7.500 8.500v4.500a4 4 0 0 1-4 4h-7a4 4 0 0 1-4-4V10c0-5.200 2.700-8.500 7.500-8.500ZM7.200 10.500h9.600C16.400 7 14.700 5 12 5s-4.4 2-4.800 5.500Z")
+    + line("M8.500 19 6 22.500M15.500 19l2.500 3.500") + hot("M7.300 21h9.400") + lamps(14.500, 8.300, 15.700)),
+  lightrail: svg(hot("M9 2h6M12 2v3") + fill("M8 5h8a3 3 0 0 1 3 3v9.500a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V8a3 3 0 0 1 3-3ZM7.200 8.500v5h3.900v-5ZM12.900 8.500v5h3.900v-5Z")
+    + line("M8 22h8") + lamps(16.500, 8.500, 15.500)),
+  cable: svg(hot("M2 6.500 22 2.500") + line("M12 4.700V9") + fill("M7 9h10a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3ZM6.200 11.800v4h5v-4ZM12.800 11.800v4h5v-4Z")),
+  taxi: svg(accent("M9 3h6a1 1 0 0 1 1 1v2.500H8V4a1 1 0 0 1 1-1Z")
+    + fill("M7.500 7.500h9a2 2 0 0 1 1.900 1.4L20 13a2.500 2.500 0 0 1 1 2v3.500H3V15a2.500 2.500 0 0 1 1-2l1.6-4.100a2 2 0 0 1 1.9-1.4ZM8 9.300 6.700 12.700h10.600L16 9.300ZM4.500 18.500h3.500v1.500a1.500 1.500 0 0 1-3.500 0ZM16 18.500h3.500v1.500a1.500 1.500 0 0 1-3.500 0Z") + lamps(15.700, 7, 17)),
+  // one route: start stop, bend, and the destination
+  hybrid: svg(line("M7.500 19h8a3.500 3.500 0 0 0 0-7h-7a3.500 3.500 0 0 1 0-7h6", "currentColor", 2.600)
+    + fill(dot(5, 19, 3.200) + dot(5, 19, 1.3)) + accent("M18.500 1.500a4 4 0 0 1 4 4c0 2.700-4 6.500-4 6.500s-4-3.800-4-6.500a4 4 0 0 1 4-4Zm0 2.600a1.4 1.4 0 1 0 0 2.800 1.4 1.4 0 0 0 0-2.800Z").replace("<path ", '<path fill-rule="evenodd" ')),
+  // a compass needle, half lit
+  active: svg(fill("M20.800 3.200 3.500 10.100c-1 .4-.9 1.800.1 2.1l6.200 1.700Z") + accent("M20.800 3.200 13.900 20.500c-.4 1-1.800.9-2.1-.1l-2-6.500Z")),
+  walk: svg(accent(dot(13.500, 3.800, 2.300)) + line("M12.500 8.500 10.500 14l3 3 1 4.500M10.500 14 7.500 21.500M12.500 8.500 8 10.500 7 14M12.500 8.500l2.500 3.500 3.500 1.500", "currentColor", 2.300)),
+  user: svg(accent(dot(12, 7.200, 4.700)) + fill("M12 13.800c5 0 8.700 2.700 8.700 6.200a2 2 0 0 1-2 2H5.300a2 2 0 0 1-2-2c0-3.500 3.700-6.200 8.700-6.200Z")),
+  here: svg(line(dot(12, 12, 7.500) + "M12 1.500v3M12 19.500v3M1.500 12h3M19.500 12h3") + accent(dot(12, 12, 3.300))),
+  swap: svg(line("M7.500 20V4.500M3.500 8.500l4-4 4 4") + hot("M16.500 4v15.500M12.500 15.500l4 4 4-4")),
+  clock: svg(line(dot(12, 12, 9.200)) + hot("M12 6.800V12l3.500 2.300")),
+  save: svg(line("M6 4.500A1.500 1.500 0 0 1 7.500 3h9A1.500 1.500 0 0 1 18 4.500V21l-6-4.500L6 21Z") + hot("M12 6.500v6M9 9.500h6")),
+  bell: svg(fill("M12 3a6.500 6.500 0 0 1 6.500 6.500c0 4.500 1.2 6 2 6.800.6.700.2 1.7-.8 1.7H4.300c-1 0-1.4-1-.8-1.7.8-.8 2-2.3 2-6.8A6.500 6.500 0 0 1 12 3Z") + accent("M9 19.500h6a3 3 0 0 1-6 0Z") + accent(dot(18, 5, 3))),
+  sun: svg(accent(dot(12, 12, 4.500)) + line("M12 2v2.500M12 19.500V22M2 12h2.500M19.500 12H22M4.900 4.900l1.800 1.8M17.300 17.300l1.8 1.8M19.100 4.900l-1.800 1.8M6.700 17.300l-1.8 1.8")),
+  moon: svg(fill("M10.500 3a9.200 9.200 0 1 0 10.5 11.5A7.500 7.500 0 0 1 10.500 3Z") + accent(dot(17.500, 6, 1.6))),
+  auto: svg(line(dot(12, 12, 9)) + accent("M12 3a9 9 0 0 1 0 18Z")),
+  share: svg(line("M8.200 10.800 15.800 6.700M8.200 13.200l7.600 4.100") + fill(dot(5.500, 12, 3) + dot(18.500, 18.500, 3)) + accent(dot(18.500, 5.500, 3))),
+  logout: svg(line("M13 3.500H6.500a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2H13") + hot("M10.500 12h10M17 8.500l3.500 3.5-3.500 3.500")),
+  back: svg(line("M9 5l7 7-7 7", "currentColor", 2.400)),
+  check: svg(line("M5 12.500l4.500 4.500L19 7.500", "currentColor", 2.600)),
+  close: svg(line("M6 6l12 12M18 6 6 18", "currentColor", 2.400)),
 };
-icons.lightrail = icons.train;
-icons.cable = icons.train;
-icons.taxi = icons.bus;
+
+// Art for empty screens: the three stops of a route, with a vehicle on the way.
+export const emptyArt = (icon) => `<svg class="art" viewBox="0 0 220 76" aria-hidden="true">
+  <path d="M22 56h50c22 0 18-36 42-36h84" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>
+  <g stroke="currentColor" stroke-width="4"><circle cx="22" cy="56" r="10" fill="#43D598"/><circle cx="92" cy="33" r="10" fill="#F6C453"/><circle cx="198" cy="20" r="10" fill="#64A4FF"/></g>
+  <g transform="translate(128 2)"><circle cx="18" cy="18" r="17" fill="#FE7A03"/><g transform="translate(6 6)" color="#0A122B" style="--ic:#fff;--paper-ic:#FE7A03">${icons[icon].replace("<svg ", '<svg width="24" height="24" ')}</g></g></svg>`;

@@ -292,7 +292,8 @@ function describe(net, j) {
     const stops = [];
     for (let p = board; p <= off; p++) {
       const [name, city, platform] = net.stops[net.lineStops[p]];
-      stops.push({ name, city, platform, time: start + (p === board ? net.lineDep[p] : net.lineArr[p]) });
+      const at = net.lineStops[p];
+      stops.push({ name, city, platform, lat: +net.lat[at].toFixed(5), lon: +net.lon[at].toFixed(5), time: start + (p === board ? net.lineDep[p] : net.lineArr[p]) });
     }
     return { kind: KIND_NAMES[kind], line, operator, headsign, depart: stops[0].time, arrive: stops.at(-1).time, stops };
   });

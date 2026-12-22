@@ -26,13 +26,19 @@
 
   if (globalThis.document) {
     let timer;
+    // Chosen in the profile: "day" or "night". Anything else follows the sun.
+    const chosen = () => {
+      try { return JSON.parse(sessionStorage.getItem("tr:theme") ?? localStorage.getItem("tr:theme")); } catch { return null; }
+    };
     const apply = () => {
-      const { theme, until } = themeAt(Date.now());
+      const auto = themeAt(Date.now()), pick = chosen(), until = auto.until;
+      const theme = pick === "day" || pick === "night" ? pick : auto.theme;
       document.documentElement.dataset.theme = theme;
       document.querySelector('meta[name="theme-color"]').content = theme === "night" ? "#0E1730" : "#FFFFFF";
       clearTimeout(timer);
       timer = setTimeout(apply, until - Date.now() + 1000);
     };
+    globalThis.trSun.apply = apply;
     apply();
     // Phones pause timers in the background, so check again on return.
     document.addEventListener("visibilitychange", () => { if (!document.hidden) apply(); });

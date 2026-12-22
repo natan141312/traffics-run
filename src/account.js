@@ -57,6 +57,7 @@ export async function refreshUser() {
   return true;
 }
 export const leave = () => A.signOut(auth);
+export const updateName = (displayName) => A.updateProfile(auth.currentUser, { displayName });
 export const removeRoute = (id) => F.deleteDoc(F.doc(db, "users", auth.currentUser.uid, "routes", id));
 export const saveRoute = (route) =>
   F.addDoc(F.collection(db, "users", auth.currentUser.uid, "routes"), {

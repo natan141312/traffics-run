@@ -1,4 +1,5 @@
-import { icons } from "./icons.js";
+import { emptyArt, icons } from "./icons.js";
+import { locate } from "./gps.js";
 import * as account from "./account.js";
 import { dueAlert, shareText } from "./alerts.js";
 
@@ -88,10 +89,12 @@ const fieldHtml = (key, label, placeholder) => `
     <ul id="${key}List" class="suggest" role="listbox" aria-label="${label}" hidden></ul>
   </div>`;
 
-function homeHtml() {
-  const saved = S.routes.map((r) => `
+const savedList = () => S.routes.map((r) => `
     <li><button type="button" class="trip-link" data-saved="${esc(r.id)}"><b>${esc(r.name || "מסלול ללא שם")}</b><span>${esc(r.from)} ← ${esc(r.to)}</span></button>
     <button type="button" class="icon-btn" data-remove="${esc(r.id)}" aria-label="מחיקת ${esc(r.name || "המסלול")}">${icons.close}</button></li>`).join("");
+
+function homeHtml() {
+  const saved = savedList();
   const recent = S.recent.map((r, i) => `
     <li><button type="button" class="trip-link" data-recent="${i}"><b>${esc(r.to.label)}</b><span>מ־${esc(r.from.label)}</span></button></li>`).join("");
   return `
@@ -153,6 +156,9 @@ function bindHome() {
     S.when = null;
     runSearch();
   }));
+  bindSaved();
+}
+function bindSaved() {
   view.querySelectorAll("[data-saved]").forEach((b) => b.addEventListener("click", () => openSaved(S.routes.find((r) => r.id === b.dataset.saved))));
   view.querySelectorAll("[data-remove]").forEach((b) => b.addEventListener("click", async () => {
     if (!confirm("למחוק את המסלול השמור?")) return;
@@ -263,7 +269,8 @@ async function openSaved(route) {
   [S.from, S.to] = await Promise.all([resolvePlace(route.from), resolvePlace(route.to)]);
   S.when = null;
   if (S.from && S.to) return runSearch();
-  render(); // routes typed by hand in the old version may not name a real stop
+  if (S.view !== "home") go("home");
+  else render(); // routes typed by hand in the old version may not name a real stop
   if (!S.from) $("#from").value = route.from;
   if (!S.to) $("#to").value = route.to;
   $("#searchError").textContent = "המסלול נשמר בטקסט חופשי. בחר את התחנות מהרשימה.";
@@ -288,7 +295,7 @@ function resultsHtml() {
   const head = `
     <section class="bar"><button type="button" class="icon-btn" data-back aria-label="חזרה לחיפוש">${icons.back}</button>
       <div><h1>${esc(S.to?.label)}</h1><p>מ־${esc(S.from?.label)}</p></div></section>`;
-  const state = (title, text, action = "") => `${head}<div class="page"><div class="state"><h2>${title}</h2><p>${text}</p>${action}</div></div>`;
+  const state = (title, text, action = "") => `${head}<div class="page"><div class="state">${emptyArt(MODES[S.mode].icon)}<h2>${title}</h2><p>${text}</p>${action}</div></div>`;
   if (r.loading) return `${head}<div class="page" aria-busy="true"><p class="sr">מחשב מסלולים</p>${'<div class="result ghost"></div>'.repeat(3)}</div>`;
   if (r.failed) return state("החיפוש לא הושלם", "לא הצלחנו להגיע לשרת. בדוק את החיבור ונסה שוב.", '<button type="button" class="primary" id="retryBtn">חיפוש מחדש</button>');
   if (r.outOfRange) return state("התאריך מחוץ ללוח", "יש לנו לוחות זמנים לשבועיים הקרובים בלבד. בחר תאריך קרוב יותר.");
@@ -406,6 +413,7 @@ function bindTrip() {
 function bindTripActions(trip) {
   $("#startBtn").addEventListener("click", () => {
     if (S.active && !confirm("יש כבר נסיעה פעילה. להחליף אותה בנסיעה הזאת?")) return;
+    stopGps();
     setActive({ ...trip, leg: 0, aboard: false });
     go("active");
   });
@@ -442,7 +450,7 @@ function activeHtml() {
   const t = S.active;
   if (!t) return `
     <section class="bar"><div><h1>נסיעה פעילה</h1><p>כאן רואים רק את הצעד הבא</p></div></section>
-    <div class="page"><div class="state"><h2>אין נסיעה פעילה</h2><p>חפש מסלול, בחר יציאה ולחץ ״התחלת נסיעה״.</p><button type="button" class="primary" id="toSearch">חיפוש מסלול</button></div></div>`;
+    <div class="page"><div class="state">${emptyArt("active")}<h2>אין נסיעה פעילה</h2><p>חפש מסלול, בחר יציאה ולחץ ״התחלת נסיעה״.</p><button type="button" class="primary" id="toSearch">חיפוש מסלול</button></div></div>`;
   const total = t.legs.length * 2, step = t.leg * 2 + (t.aboard ? 1 : 0);
   const head = `<section class="bar"><div><h1>${esc(t.to.label)}</h1><p>הגעה ${clock(t.arrive)}, לפי הלוח</p></div></section>
     <div class="progress" role="progressbar" aria-label="התקדמות בנסיעה" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${step}">
@@ -467,14 +475,14 @@ function activeHtml() {
     <button type="button" class="confirm ${t.aboard ? "yes" : "no"}" id="aboardBtn" aria-pressed="${t.aboard}">${t.aboard ? icons.check : ""}עליתי</button>
     ${t.aboard ? '<button type="button" class="primary" id="offBtn">ירדתי</button>' : ""}
     ${next ? `<p class="next">אחר כך: ${lineChip(next)} ב־${clock(next.depart)} מ${where(next, next.stops[0])}</p>` : ""}
-    ${guestNote()}<p class="note">הסימון ידני. האפליקציה לא עוקבת אחרי המיקום שלך ולא מנחשת.</p>
+    ${guestNote()}<p class="note">״עליתי״ ו״ירדתי״ מסומנים רק על ידך.</p>
     ${liveRail(t)}
     ${shareLink(t)}
     <button type="button" class="text-btn" id="endBtn">ביטול הנסיעה</button></div>`;
 }
 
 /* ---------- alerts and sharing ---------- */
-const shareLink = (t) => `<a class="ghost-btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(shareText(t, location.origin))}">שיתוף בוואטסאפ</a>`;
+const shareLink = (t) => `<a class="ghost-btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(shareText(t, location.origin))}">${icons.share}שיתוף בוואטסאפ</a>`;
 
 // Installing to the home screen: Android offers its own dialog, iPhone only by hand.
 let installPrompt;
@@ -527,7 +535,7 @@ async function enableAlerts() {
     if ("Notification" in window && Notification.permission === "default") await Notification.requestPermission();
     await navigator.serviceWorker?.register("/sw.js");
   } catch { /* the banner still works */ }
-  refresh("home", "active");
+  refresh("home", "active", "account");
 }
 
 async function notify({ title, body }) {
@@ -574,10 +582,56 @@ function hideAlert() {
   delete banner.dataset.key;
 }
 
-// The whole route under the next step, with a vehicle that moves along it.
-const liveRail = (t) => `<h2>איפה אני במסלול</h2><p class="note" id="nextStop"></p>
-  <div class="live-rail">${railHtml(tripRows(t))}<span class="veh" id="veh" aria-hidden="true"></span></div>
-  <p class="note">התנועה מחושבת משעות הלוח ומהסימון שלך, לא ממיקום או מזמן אמת.</p>`;
+// The whole route under the next step, every stop listed, with the logo moving along it.
+function liveRows(t) {
+  const rows = [];
+  const stop = (leg, i, s, node, title, text) => ({ node, leg: i, at: s.time, to: leg, time: clock(s.time), title, text });
+  if (t.walkIn >= 60) rows.push({ node: "start", at: t.depart, leg: -1, time: clock(t.depart), title: esc(t.from.label), to: "walk" });
+  t.legs.forEach((leg, i) => {
+    const next = t.legs[i + 1];
+    leg.stops.forEach((s, n) => {
+      const last = n === leg.stops.length - 1;
+      if (!n) rows.push(stop(leg.kind, i, s, i ? "change" : "board", where(leg, s), [lineChip(leg), platform(s)].filter(Boolean).join(" ")));
+      else if (!last) rows.push(stop(leg.kind, i, s, "pass", esc(s.name)));
+      else rows.push(stop(next || t.walkOut >= 60 ? "walk" : "", i, s, next ? "change" : "alight", where(leg, s), next ? "מחליפים" : "יורדים כאן"));
+    });
+  });
+  if (t.walkOut >= 60) rows.push({ node: "end", at: t.arrive, leg: t.legs.length, time: clock(t.arrive), title: esc(t.to.label), to: "" });
+  return rows;
+}
+const liveRail = (t) => `<h2>איפה אני במסלול</h2><p class="source" id="source"></p><p class="next-stop" id="nextStop"></p>
+  ${t.aboard && t.legs[t.leg] ? `<button type="button" class="ghost-btn" id="gpsBtn" aria-pressed="${gps.watch !== null}">${icons.here}${gps.watch !== null ? "הפסקת השימוש במיקום" : "הזזה לפי המיקום שלי"}</button>` : ""}
+  <div class="live-rail"><ol class="rail">${liveRows(t).map((r) => `<li class="node ${r.node} ${r.to ? `to ${r.to}` : ""}" data-at="${r.at}" data-leg="${r.leg}"><i aria-hidden="true"></i><time>${r.time}</time><div><b>${r.title}</b>${r.text ? `<span>${r.text}</span>` : ""}</div></li>`).join("")}</ol>
+  <span class="veh" id="veh" aria-hidden="true"><img src="/icons/mark.svg" alt=""/></span></div>
+  <p class="note">המיקום נקרא רק אחרי לחיצה על הכפתור, ונשאר בטלפון. אין כאן מעקב אחרי האוטובוס או הרכבת עצמם.</p>`;
+
+// The phone's position, kept in memory only.
+const gps = { watch: null, fix: null, denied: false };
+function startGps() {
+  if (!navigator.geolocation) return toast("הדפדפן לא תומך במיקום. התנועה לפי הלוח.");
+  gps.denied = false;
+  gps.watch = navigator.geolocation.watchPosition(
+    ({ coords }) => { gps.fix = { lat: coords.latitude, lon: coords.longitude, accuracy: coords.accuracy, at: Date.now() }; moveVehicle(); },
+    (error) => {
+      if (error.code !== 1) return; // no signal for a moment: the old fix goes stale by itself
+      stopGps();
+      gps.denied = true;
+      render();
+    },
+    { enableHighAccuracy: true, maximumAge: 5000 },
+  );
+}
+function stopGps() {
+  if (gps.watch !== null) navigator.geolocation.clearWatch(gps.watch);
+  gps.watch = gps.fix = null;
+}
+const WHY = {
+  waiting: "מאתר אותך. בינתיים לפי הלוח",
+  far: "אתה רחוק מהקו, אז לפי הלוח",
+  inaccurate: "המיקום לא מדויק מספיק, אז לפי הלוח",
+  stale: "אין קליטת מיקום כרגע, אז לפי הלוח",
+  "no-route": "בנסיעה הזאת אין מיקומי תחנות. חפש אותה מחדש. בינתיים לפי הלוח",
+};
 
 // Seconds since the start of the trip's service day, in Israel.
 function serviceSeconds(date) {
@@ -585,48 +639,74 @@ function serviceSeconds(date) {
   return (Date.parse(israelToday()) - Date.parse(date)) / 1000 + h * 3600 + m * 60 + s;
 }
 
-// Where the vehicle (or the walker) belongs right now: an element of the rail and how far into it.
+// The moment of the trip to draw: from the phone on the current ride when it can be trusted, else from the timetable.
 function position(t, now) {
-  const clamp = (x) => Math.min(1, Math.max(0, x));
-  const leg = t.legs[t.leg];
-  if (leg && t.aboard) return { sel: `[data-ride="${t.leg}"]`, f: clamp((now - leg.depart) / (leg.arrive - leg.depart)), icon: leg.kind, moving: true };
-  const sec = !leg ? t.walkOut : t.leg ? leg.walkBefore : t.walkIn;
-  const from = !leg ? t.arrive - t.walkOut : leg.depart - sec;
-  if (sec >= 60 && now >= from && now < from + sec) return { sel: `[data-walk="${t.leg}"]`, f: (now - from) / sec, icon: "walk", moving: true };
-  if (!leg) return { sel: "li:last-child", f: 0, icon: "walk" };
-  if (now < from && t.leg === 0 && sec >= 60) return { sel: "li:first-child", f: 0, icon: "walk" };
-  return { sel: `[data-board="${t.leg}"]`, f: 0, icon: "walk" };
+  const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+  const leg = t.legs[t.leg], prev = t.legs[t.leg - 1];
+  if (leg && t.aboard) {
+    const found = gps.watch === null ? null : locate(leg, gps.fix, Date.now());
+    const at = found?.time ?? clamp(now, leg.depart, leg.arrive);
+    const why = found?.why ?? (gps.denied ? "denied" : null);
+    return { leg: t.leg, at, gps: found?.time !== undefined, why, moving: true };
+  }
+  // Not aboard: at the boarding stop, or on the walk that leads to it.
+  const walk = !leg ? t.walkOut : t.leg ? leg.walkBefore : t.walkIn;
+  const to = leg ? leg.depart : t.arrive;
+  if (walk >= 60 && (prev || t.walkIn >= 60)) {
+    const at = clamp(now, to - walk, to);
+    return { at, walking: true, leg: t.leg, moving: now > to - walk && now < to };
+  }
+  return { at: leg ? leg.depart : t.arrive, leg: leg ? t.leg : t.legs.length - 1 };
 }
 
 function moveVehicle() {
   const veh = $("#veh"), t = S.active;
   if (!veh || !t) return;
   const now = serviceSeconds(t.date), p = position(t, now);
-  const spot = view.querySelector(`.live-rail ${p.sel}`);
-  if (!spot) return;
-  // On a line the vehicle travels its length; on a stop it sits on the dot.
-  const y = spot.offsetTop + (spot.classList.contains("node") ? 13 : p.f * spot.offsetHeight);
-  veh.style.top = `${spot.closest(".rail").offsetTop + y}px`;
+  const rows = [...view.querySelectorAll(".live-rail li")];
+  const y = (li) => li.offsetTop + li.firstElementChild.offsetTop + li.firstElementChild.offsetHeight / 2;
+  // The last row already reached, and the one after it.
+  let a, b;
+  if (p.walking) {
+    b = rows.find((li) => +li.dataset.leg === p.leg) ?? rows.at(-1);
+    a = rows[rows.indexOf(b) - 1] ?? b;
+  } else {
+    const mine = rows.filter((li) => +li.dataset.leg === p.leg);
+    if (!mine.length) return;
+    const i = mine.findLastIndex((li) => +li.dataset.at <= p.at);
+    a = mine[Math.max(i, 0)];
+    b = mine[i + 1] ?? a;
+  }
+  const span = b.dataset.at - a.dataset.at;
+  const f = span > 0 ? Math.min(1, Math.max(0, (p.at - a.dataset.at) / span)) : 0;
+  veh.style.top = `${y(a) + f * (y(b) - y(a))}px`;
   veh.classList.toggle("moving", Boolean(p.moving));
-  if (veh.dataset.icon !== p.icon) { veh.innerHTML = icons[p.icon]; veh.dataset.icon = p.icon; }
+  const reached = rows.indexOf(f >= 1 ? b : a);
+  rows.forEach((li, n) => li.classList.toggle("done", n < reached));
   const leg = t.legs[t.leg];
-  const next = leg && t.aboard && leg.stops.find((s, i) => i && s.time > now);
-  $("#nextStop").textContent = next ? `התחנה הבאה לפי הלוח: ${next.name}, ב־${clock(next.time)}` : "";
+  const next = leg && t.aboard && leg.stops.find((s, i) => i && s.time > p.at);
+  const source = p.gps ? "לפי המיקום שלך" : p.why === "denied" ? "אין גישה למיקום, אז לפי הלוח" : p.why ? WHY[p.why] : "לפי הלוח";
+  write("#source", source);
+  $("#source").classList.toggle("live-gps", Boolean(p.gps));
+  write("#nextStop", next ? `התחנה הבאה: ${next.name}${p.gps ? "" : `, ב־${clock(next.time)}`}` : "");
   const bar = view.querySelector(".progress .now");
-  if (bar) bar.style.setProperty("--at", `${p.f * 100}%`);
+  if (bar) bar.style.setProperty("--at", `${leg ? Math.min(1, Math.max(0, (p.at - leg.depart) / (leg.arrive - leg.depart))) * 100 : 0}%`);
 }
+const write = (sel, text) => { const el = $(sel); if (el.textContent !== text) el.textContent = text; };
 
 function bindActive() {
   moveVehicle();
   $("#alertsBtn")?.addEventListener("click", enableAlerts);
+  $("#gpsBtn")?.addEventListener("click", () => { if (gps.watch === null) startGps(); else stopGps(); render(); $("#gpsBtn")?.focus(); });
   requestAnimationFrame(() => $("#veh")?.classList.add("glide"));
   const update = (patch) => { setActive({ ...S.active, ...patch }); render(); checkAlerts(); };
   $("#toSearch")?.addEventListener("click", () => go("home"));
   $("#aboardBtn")?.addEventListener("click", () => { update({ aboard: !S.active.aboard }); $("#aboardBtn").focus(); });
-  $("#offBtn")?.addEventListener("click", () => update({ leg: S.active.leg + 1, aboard: false }));
+  $("#offBtn")?.addEventListener("click", () => { stopGps(); update({ leg: S.active.leg + 1, aboard: false }); });
   $("#endBtn")?.addEventListener("click", () => {
     if (S.active.leg < S.active.legs.length && !confirm("לבטל את הנסיעה הפעילה?")) return;
     setActive(null);
+    stopGps();
     hideAlert();
     go("home");
   });
@@ -650,13 +730,17 @@ function accountHtml() {
       <button type="button" class="ghost-btn" id="resendBtn">שליחת המייל שוב</button>
       <button type="button" class="text-btn" id="leaveBtn">יציאה מהחשבון</button></div>`;
   if (S.user) return `
-    <section class="bar">${back}<div><h1>החשבון שלך</h1><p dir="ltr">${esc(S.user.email)}</p></div></section>
-    <div class="page narrow"><p class="lead">${S.routes.length ? `יש לך ${S.routes.length === 1 ? "מסלול שמור אחד" : `${S.routes.length} מסלולים שמורים`}. הם מופיעים במסך החיפוש, ורק אתה רואה אותם.` : "עוד לא שמרת מסלולים. חפש מסלול ולחץ ״שמירה״, והוא יחכה לך במסך החיפוש."}</p>
-      <button type="button" class="ghost-btn" id="leaveBtn">יציאה מהחשבון</button></div>`;
+    <section class="bar profile-head">${back}<span class="avatar" aria-hidden="true">${esc([...(S.user.displayName || S.user.email)][0].toUpperCase())}</span><div><h1>${esc(S.user.displayName || "הפרופיל שלך")}</h1><p dir="ltr">${esc(S.user.email)}</p></div></section>
+    <div class="page narrow">
+      <form id="nameForm" class="name-form"><div class="plain-field"><label for="name">שם</label><input id="name" type="text" autocomplete="name" maxlength="60" value="${esc(S.user.displayName)}"/></div><button type="submit" class="ghost-btn">שמירה</button></form>
+      <h2>מסלולים שמורים</h2>
+      ${S.routes.length ? `<ul class="links">${savedList()}</ul>` : '<p class="note">עוד לא שמרת מסלולים. חפש מסלול ולחץ ״שמירה״.</p>'}
+      ${settingsHtml()}
+      <button type="button" class="ghost-btn" id="leaveBtn">${icons.logout}יציאה מהחשבון</button></div>`;
   const isNew = S.authMode === "register";
   return `
     <section class="bar">${back}<div><h1>${isNew ? "פתיחת חשבון" : "כניסה"}</h1><p>המסלולים השמורים שלך, בכל מכשיר</p></div></section>
-    <div class="page narrow"><form id="authForm" class="auth">
+    <div class="page narrow">${perks()}<form id="authForm" class="auth">
         <div class="plain-field"><label for="email">מייל</label><input id="email" type="email" autocomplete="email" inputmode="email" dir="ltr" required/></div>
         <div class="plain-field"><label for="password">סיסמה</label><input id="password" type="password" dir="ltr" autocomplete="${isNew ? "new-password" : "current-password"}" minlength="6" required aria-describedby="pwHint"/>
           ${isNew ? '<small id="pwHint">לפחות 6 תווים</small>' : ""}</div>
@@ -664,7 +748,20 @@ function accountHtml() {
         <button type="submit" class="primary">${isNew ? "פתיחת חשבון" : "כניסה"}</button></form>
       ${isNew ? "" : '<button type="button" class="text-btn" id="resetBtn">שכחתי סיסמה</button>'}
       <button type="button" class="ghost-btn" id="switchBtn">${isNew ? "יש לי כבר חשבון" : "פתיחת חשבון חדש"}</button>
-      <p class="note">המסלולים שלך פרטיים. אף משתמש אחר לא רואה אותם.</p></div>`;
+      <p class="note">המסלולים שלך פרטיים. אף משתמש אחר לא רואה אותם.</p>
+      ${settingsHtml()}</div>`;
+}
+
+// What signing in adds, shown above the form.
+const perks = () => `<ul class="perks"><li>${icons.save}מסלולים שמורים, בכל מכשיר</li><li>${icons.clock}חיפושים אחרונים שנשמרים</li><li>${icons.active}נסיעה פעילה שלא נעלמת כשסוגרים</li></ul>`;
+const THEMES = [["auto", "לפי השמש"], ["day", "יום"], ["night", "לילה"]];
+function settingsHtml() {
+  const theme = store.get("tr:theme", "auto");
+  return `<h2>התראות</h2>
+    ${alertsHtml()}
+    ${S.alerts ? '<button type="button" class="ghost-btn" id="alertsOff">כיבוי ההתראות</button>' : ""}
+    <h2>תצוגה</h2>
+    <div class="choice" role="group" aria-label="יום או לילה">${THEMES.map(([key, label]) => `<button type="button" data-theme-choice="${key}" aria-pressed="${theme === key}">${icons[key === "day" ? "sun" : key === "night" ? "moon" : "auto"]}${label}</button>`).join("")}</div>`;
 }
 
 function bindAccount() {
@@ -695,6 +792,25 @@ function bindAccount() {
   act("#resendBtn", async () => { await account.resendVerification(); say("המייל נשלח שוב."); });
   act("#checkBtn", async () => { if (!(await account.refreshUser())) say("המייל עוד לא אומת. לחץ על הקישור במייל ונסה שוב."); });
   act("#leaveBtn", account.leave);
+  bindSaved();
+  $("#alertsBtn")?.addEventListener("click", enableAlerts);
+  $("#alertsOff")?.addEventListener("click", () => { S.alerts = false; store.set("tr:alerts", false); hideAlert(); render(); });
+  view.querySelectorAll("[data-theme-choice]").forEach((b) => b.addEventListener("click", () => {
+    store.set("tr:theme", b.dataset.themeChoice);
+    globalThis.trSun.apply();
+    render();
+    view.querySelector(`[data-theme-choice="${b.dataset.themeChoice}"]`).focus();
+  }));
+  $("#nameForm")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const button = e.target.querySelector("[type=submit]");
+    button.disabled = true;
+    try {
+      await account.updateName($("#name").value.trim());
+      render();
+      toast("השם נשמר.");
+    } catch (error) { button.disabled = false; toast(account.friendlyError(error)); }
+  });
 }
 
 /* ---------- frame ---------- */
@@ -714,7 +830,7 @@ function renderFrame() {
   $("#tabs").innerHTML = Object.entries(MODES).map(([key, m]) =>
     `<button type="button" data-mode="${key}" ${!onActive && S.mode === key ? 'aria-current="true"' : ""}>${icons[m.icon]}<span>${m.label}</span></button>`).join("")
     + `<button type="button" data-mode="active" ${onActive ? 'aria-current="true"' : ""}>${icons.active}<span>נסיעה פעילה</span>${S.active ? '<i class="live" aria-label="יש נסיעה פעילה"></i>' : ""}</button>`;
-  $("#accountBtn").innerHTML = `${icons.user}<span>${S.user ? "החשבון שלי" : "כניסה"}</span>`;
+  $("#accountBtn").innerHTML = `${icons.user}<span>${S.user ? "הפרופיל שלי" : "כניסה"}</span>`;
 }
 
 const VIEWS = {
@@ -770,6 +886,7 @@ account.start({
     store.set("tr:active", S.active);
     store.set("tr:recent", S.recent);
     store.set("tr:alerts", S.alerts);
+    store.set("tr:theme", store.get("tr:theme", "auto"));
     if (entered && S.view === "account") {
       toast(S.afterSignIn ? "נכנסת. עכשיו אפשר ללחוץ ״שמירה״." : "נכנסת לחשבון.");
       if (S.afterSignIn) { S.afterSignIn = false; return history.back(); }
