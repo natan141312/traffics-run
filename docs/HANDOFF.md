@@ -29,6 +29,11 @@ Owner: Nachman Malka. Reply in Hebrew, short, direct, truth over compliments. Th
 - Done on the preview: profile picture (Google photo, or one chosen on the device, stored only there), "המשך עם Google" button, icons on colour tiles, thick coloured lines, screen transitions, bigger logo (`mark.svg` is the logo's own mark) with an orange trail that moves by timetable even before "עליתי", and a labelled demo button.
 - The Google button shows only once the provider is on. Owner action: Firebase console → Authentication → Sign-in method → enable Google; Settings → Authorized domains → add traffics-run-redesign.vercel.app.
 
+## Branded verification mail (owner: "גם מייל ממותג", 22.12.2026) — on the preview only
+- `api/verify-mail.js` + `server/mail.mjs` (tested, no dependencies): Firebase action link sent through the owner's Gmail SMTP; the link opens our site (`?mode=verifyEmail&code=`), which applies it. Without the keys it answers 503 and the app uses Firebase's mail.
+- Owner sets in Vercel project `traffics-run` (Production), never in chat or the repo: `GMAIL_USER`, `GMAIL_APP_PASSWORD` (Google account, 2-step verification, App passwords), `FIREBASE_SERVICE_ACCOUNT` (Firebase, Project settings, Service accounts, Generate new private key: the whole JSON). Then redeploy. Not sent for real yet.
+- Password-reset mail is still Firebase's.
+
 ## Rules
 - Work on `redesign`, deploy the preview only. Merge to `main` or deploy production only after the owner approves that change.
 - Keep the labels מוביט / רכבת / הייבריד / נסיעה פעילה and the "Crafted by Malka Systems" footer. Route colours: green board, yellow change, blue get off. "עליתי" red unmarked, green marked.

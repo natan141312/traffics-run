@@ -925,14 +925,18 @@ window.addEventListener("popstate", (e) => { S.view = e.state?.view ?? "home"; s
 setInterval(() => { if (S.view === "active" && document.visibilityState === "visible" && !document.activeElement?.closest("#view button")) render(); }, 30000);
 
 const params = new URLSearchParams(location.search);
+const mailCode = params.get("mode") === "verifyEmail" ? params.get("code") : null;
 const fromEmail = params.get("from") === "email";
-if (fromEmail) { S.view = "account"; toast("חזרת מהמייל. אם אימתת, אפשר להתחבר."); }
+if (mailCode) S.view = "account";
+else if (fromEmail) { S.view = "account"; toast("חזרת מהמייל. אם אימתת, אפשר להתחבר."); }
 else if (S.active) S.view = "active";
 history.replaceState({ view: S.view }, "", location.pathname);
 render();
 
 account.googleEnabled().then((on) => { S.google = on; if (on) refresh("account"); });
 account.start({
+  code: mailCode,
+  onVerified: (ok) => toast(ok ? "המייל אומת. אפשר להתחיל." : "קישור האימות כבר לא בתוקף. התחבר ובקש מייל חדש."),
   onUser(user) {
     const entered = !S.user?.emailVerified && user?.emailVerified && S.account === "ready";
     S.user = user;

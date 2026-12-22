@@ -24,7 +24,7 @@ const MESSAGES = {
 };
 export const friendlyError = (error) => MESSAGES[error?.code] || "הפעולה לא הצליחה. נסה שוב.";
 
-export async function start({ onUser, onRoutes, onError }) {
+export async function start({ onUser, onRoutes, onError, code, onVerified }) {
   if (!isFirebaseConfigured) throw new Error("firebase config missing");
   const [app, authSdk, storeSdk] = await Promise.all(["app", "auth", "firestore"].map((n) => import(`${SDK}${n}.js`)));
   [A, F] = [authSdk, storeSdk];
@@ -39,6 +39,13 @@ export async function start({ onUser, onRoutes, onError }) {
     if (user?.emailVerified) watch(user, onRoutes, onError);
   };
   A.onAuthStateChanged(auth, applyUser);
+  if (!code) return;
+  try {
+    await A.applyActionCode(auth, code);
+    await auth.authStateReady();
+    if (auth.currentUser) await refreshUser();
+    onVerified(true);
+  } catch { onVerified(false); }
 }
 
 function watch(user, onRoutes, onError) {
@@ -60,10 +67,18 @@ export const signInGoogle = () => A.signInWithPopup(auth, new A.GoogleAuthProvid
 export const signIn = (email, password) => A.signInWithEmailAndPassword(auth, email, password);
 export async function register(email, password) {
   const { user } = await A.createUserWithEmailAndPassword(auth, email, password);
+  await verificationMail(user);
+}
+// Our own branded mail when the server is set up; otherwise Firebase's, so sign-up never stalls.
+async function verificationMail(user) {
+  try {
+    const res = await fetch("/api/verify-mail", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ idToken: await user.getIdToken() }) });
+    if (res.ok || res.status === 429) return;
+  } catch { /* fall back */ }
   await A.sendEmailVerification(user, actionCodeSettings);
 }
 export const resetPassword = (email) => A.sendPasswordResetEmail(auth, email, actionCodeSettings);
-export const resendVerification = () => A.sendEmailVerification(auth.currentUser, actionCodeSettings);
+export const resendVerification = () => verificationMail(auth.currentUser);
 export async function refreshUser() {
   await A.reload(auth.currentUser);
   if (!auth.currentUser.emailVerified) return false;
