@@ -114,6 +114,7 @@ function homeHtml() {
     </form>
   </section>
   <div class="page">
+    ${!installed() || !S.alerts ? alertsHtml() : ""}
     ${guestNote()}
     ${saved ? `<section><h2>המסלולים שלי</h2><ul class="links">${saved}</ul></section>` : ""}
     ${recent ? `<section><h2>חיפושים אחרונים</h2><ul class="links">${recent}</ul></section>` : ""}
@@ -134,6 +135,7 @@ function homeHtml() {
 const whenText = () => (S.when ? `${dayName(S.when.date)} ${S.when.time}` : "יוצאים עכשיו");
 
 function bindHome() {
+  $("#alertsBtn")?.addEventListener("click", enableAlerts);
   bindField("from");
   bindField("to");
   $("#searchForm").addEventListener("submit", (e) => { e.preventDefault(); runSearch(); });
@@ -474,15 +476,25 @@ function activeHtml() {
 /* ---------- alerts and sharing ---------- */
 const shareLink = (t) => `<a class="ghost-btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(shareText(t, location.origin))}">שיתוף בוואטסאפ</a>`;
 
+// Installing to the home screen: Android offers its own dialog, iPhone only by hand.
+let installPrompt;
+const installed = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const isIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
 function alertsHtml() {
   const permission = "Notification" in window ? Notification.permission : "unsupported";
   const system = permission === "granted" ? "כולל התראת מערכת."
     : permission === "denied" ? "התראות המערכת חסומות בדפדפן, אז רק באנר, צליל ורטט."
-    : permission === "default" ? "" : "הדפדפן הזה לא תומך בהתראות מערכת, אז רק באנר, צליל ורטט.";
+    : permission === "default" ? "" : "כאן אין התראות מערכת, אז רק באנר וצליל.";
+  const button = !S.alerts || permission === "default" || installPrompt;
+  const how = installed() ? ""
+    : isIos() ? "<p><b>באייפון:</b> ב־Safari לוחצים על כפתור השיתוף, ואז ״הוסף למסך הבית״. פותחים מהאייקון החדש ומפעילים שם התראות. כדאי לעשות את זה לפני שמתחילים נסיעה.</p>"
+    : installPrompt ? "" : "<p class=\"note\">להתקנה: בתפריט הדפדפן בוחרים ״הוספה למסך הבית״.</p>";
   return `<div class="alerts">
     ${S.alerts ? `<p><b>ההתראות פועלות.</b> ${system}</p>` : ""}
-    ${!S.alerts || permission === "default" ? `<button type="button" class="ghost-btn" id="alertsBtn">הפעלת צליל והתראות</button>` : ""}
-    <p class="note">התראה 5 דק׳ לפני עלייה ו־3 דק׳ לפני ירידה או החלפה (ואם צריך ללכת לתחנה, מוקדם יותר), לפי הלוח ולא בזמן אמת. כשהטלפון נעול או האתר סגור אי אפשר לסמוך עליהן.</p></div>`;
+    ${button ? `<button type="button" class="ghost-btn" id="alertsBtn">${installed() ? "הפעלת התראות" : "התקנה / הפעלת התראות"}</button>` : ""}
+    ${how}
+    <p class="note">התראה 5 דק׳ לפני עלייה (ואם צריך ללכת לתחנה, מוקדם יותר) ו־3 דק׳ לפני ירידה או החלפה, לפי הלוח ולא בזמן אמת. כשהטלפון נעול או האתר סגור אי אפשר לסמוך עליהן.</p></div>`;
 }
 
 let audio;
@@ -507,10 +519,15 @@ async function enableAlerts() {
   store.set("tr:alerts", true);
   beep();
   try {
+    if (installPrompt) {
+      const prompt = installPrompt;
+      installPrompt = null;
+      await prompt.prompt();
+    }
     if ("Notification" in window && Notification.permission === "default") await Notification.requestPermission();
     await navigator.serviceWorker?.register("/sw.js");
   } catch { /* the banner still works */ }
-  refresh("active");
+  refresh("home", "active");
 }
 
 async function notify({ title, body }) {
@@ -541,6 +558,7 @@ function checkAlerts() {
   banner.dataset.key = due.key;
   banner.dataset.trip = tripId(t);
   banner.className = `alert ${due.type}`;
+  banner.querySelector("a").href = `https://wa.me/?text=${encodeURIComponent(shareText(t, location.origin))}`;
   // Only changed text is written, so a screen reader is not told the same thing every second.
   for (const [sel, text] of [["b", due.title], ["p", due.body]]) {
     const el = banner.querySelector(sel);
@@ -719,6 +737,9 @@ const refresh = (...views) => {
 };
 
 setInterval(() => { if (S.view === "active" && !document.hidden) moveVehicle(); }, 1000);
+navigator.serviceWorker?.register("/sw.js").catch(() => {});
+window.addEventListener("beforeinstallprompt", (event) => { event.preventDefault(); installPrompt = event; refresh("home", "active"); });
+window.addEventListener("appinstalled", () => { installPrompt = null; refresh("home", "active"); });
 // Alerts run on every screen and in a background tab, as far as the browser lets timers run.
 setInterval(checkAlerts, 1000);
 document.addEventListener("visibilitychange", checkAlerts);

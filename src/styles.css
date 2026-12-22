@@ -225,7 +225,9 @@ a.ghost-btn{text-decoration:none;color:inherit}
 .alert.alight{background:var(--alight)}
 .alert div{flex:1;min-width:0}
 .alert b{display:block;font-size:1.3rem;line-height:1.25}
-.alert button{flex:none;min-height:44px;padding:8px 14px;border-radius:12px;background:#0A122B;color:#fff;font-weight:700}
+.alert-actions{flex:none;display:grid;gap:6px}
+.alert button,.alert a{display:grid;place-items:center;min-height:44px;padding:8px 14px;border-radius:12px;background:#0A122B;color:#fff;font-weight:700;text-decoration:none}
+.alert a{background:transparent;color:#0A122B;border:2px solid #0A122B}
 
 /* account */
 .auth{display:grid;gap:16px}

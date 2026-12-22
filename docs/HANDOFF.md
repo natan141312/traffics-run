@@ -11,6 +11,8 @@ Owner: Nachman Malka. Reply in Hebrew, short, direct, truth over compliments. Th
 ## Alerts and WhatsApp share (done on `redesign`, 22.12.2026; not on live)
 - `src/alerts.js` (pure, tested): banner 5 min (plus the walk to the stop) before boarding, 3 min before getting off or changing, from the timetable. Sound, vibration and system notification after the button "הפעלת צליל והתראות" (`src/sw.js`, no caching). WhatsApp share link in the active trip.
 - Checked at 375px with a simulated clock. Not checked on a real phone: sound, vibration, system notification.
+- "התקנה / הפעלת התראות" (home and active trip): Android install dialog, iPhone Home Screen steps; WhatsApp button inside the alert. Install not tried on a real phone.
+- Proposed, needs the owner's yes: Web Push for a locked phone (own VAPID keys, a subscription store, a delayed-job scheduler such as Upstash QStash; Vercel Hobby cron is daily only).
 - Limit, told in the UI: not reliable with the phone locked or the tab closed (needs Web Push with a server scheduler, or a native app). Automatic WhatsApp needs the paid Meta platform: owner decides.
 
 ## Next
