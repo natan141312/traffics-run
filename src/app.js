@@ -38,6 +38,7 @@ async function choosePhoto(file) {
     render();
   } catch { toast("לא הצלחנו לקרוא את התמונה. נסה תמונה אחרת."); }
 }
+const gmailLink = (email) => (/@(gmail|googlemail)\.com$/i.test(email.trim()) ? '<a class="ghost-btn" target="_blank" rel="noopener" href="https://mail.google.com/">פתיחת Gmail</a>' : "");
 const guestNote = () => (S.account === "ready" && !signedIn()
   ? '<div class="guest"><p><b>אתה לא מחובר.</b> הכול עובד כרגיל, אבל מסלולים, חיפושים ונסיעה פעילה לא יישמרו אחרי סגירת האתר.</p><button type="button" class="text-btn" data-signin>כניסה</button></div>' : "");
 
@@ -775,6 +776,7 @@ function accountHtml() {
         { node: "alight", title: "חזור לכאן ולחץ ״אימתתי״" },
       ])}
       <p class="form-error" id="accountMessage" role="status"></p>
+      ${gmailLink(S.user.email)}
       <button type="button" class="primary" id="checkBtn">אימתתי</button>
       <button type="button" class="ghost-btn" id="resendBtn">שליחת המייל שוב</button>
       <button type="button" class="text-btn" id="leaveBtn">יציאה מהחשבון</button></div>`;
@@ -797,6 +799,7 @@ function accountHtml() {
         <p class="form-error" id="accountMessage" role="status"></p>
         <button type="submit" class="primary">${isNew ? "פתיחת חשבון" : "כניסה"}</button></form>
       ${isNew ? "" : '<button type="button" class="text-btn" id="resetBtn">שכחתי סיסמה</button>'}
+      <div id="afterReset"></div>
       <button type="button" class="ghost-btn" id="switchBtn">${isNew ? "יש לי כבר חשבון" : "פתיחת חשבון חדש"}</button>
       <p class="note">המסלולים שלך פרטיים. אף משתמש אחר לא רואה אותם.</p>
       ${settingsHtml()}</div>`;
@@ -838,6 +841,7 @@ function bindAccount() {
     if (!email) { say("כתוב את המייל שלך למעלה, ואז לחץ שוב."); return $("#email").focus(); }
     await account.resetPassword(email);
     say("אם יש חשבון עם המייל הזה, שלחנו אליו קישור לאיפוס.");
+    $("#afterReset").innerHTML = gmailLink(email);
   });
   act("#resendBtn", async () => { await account.resendVerification(); say("המייל נשלח שוב."); });
   act("#checkBtn", async () => { if (!(await account.refreshUser())) say("המייל עוד לא אומת. לחץ על הקישור במייל ונסה שוב."); });

@@ -34,6 +34,11 @@ Owner: Nachman Malka. Reply in Hebrew, short, direct, truth over compliments. Th
 - Owner sets in Vercel project `traffics-run` (Production), never in chat or the repo: `GMAIL_USER`, `GMAIL_APP_PASSWORD` (Google account, 2-step verification, App passwords), `FIREBASE_SERVICE_ACCOUNT` (Firebase, Project settings, Service accounts, Generate new private key: the whole JSON). Then redeploy. Not sent for real yet.
 - Password-reset mail is still Firebase's.
 
+## Phone layout and sign-in (owner, via the parent session, 22.12.2026) — preview only
+- On phones the Malka Systems credit is the last line, under the tabs. "פתיחת Gmail" shows after a verification or reset mail to a Gmail address.
+- Google button (sign-in and sign-up) is built and hidden until the provider is on. Apple sign-in not built: needs a paid Apple Developer account, owner decides.
+- Owner dislikes the tab icons and may send reference images: wait for them before redrawing.
+
 ## Rules
 - Work on `redesign`, deploy the preview only. Merge to `main` or deploy production only after the owner approves that change.
 - Keep the labels מוביט / רכבת / הייבריד / נסיעה פעילה and the "Crafted by Malka Systems" footer. Route colours: green board, yellow change, blue get off. "עליתי" red unmarked, green marked.

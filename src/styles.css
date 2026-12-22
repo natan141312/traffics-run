@@ -354,3 +354,16 @@ a.ghost-btn{text-decoration:none;color:inherit}
 .live-rail .rail .to::after{inset-inline-start:19px}
 .live-rail .veh{inset-inline-start:16px;width:48px;height:48px;margin-top:-24px;padding:4px}
 .live-rail .trail{inset-inline-start:35px}
+
+/* phone: the credit is the last line of the screen, under the tabs */
+@media (max-width:719px){
+  :root{--credit:30px}
+  body{padding-bottom:calc(var(--tabs) + var(--credit) + env(safe-area-inset-bottom))}
+  .tabs{bottom:calc(var(--credit) + env(safe-area-inset-bottom));padding-bottom:0}
+  .toast{bottom:calc(var(--tabs) + var(--credit) + 14px + env(safe-area-inset-bottom))}
+  .crafted-footer{position:fixed;z-index:20;inset-inline:0;bottom:0;align-items:center;height:calc(var(--credit) + env(safe-area-inset-bottom));padding:0 8px env(safe-area-inset-bottom);background:var(--card);border-top:1px solid var(--rule)}
+  .crafted-link{min-height:var(--credit);gap:6px;padding:0 10px}
+  .crafted-badge{width:18px;height:18px;border-radius:5px;font-size:.7rem}
+  .crafted-text{display:flex;align-items:baseline;gap:4px;font-size:.75rem;white-space:nowrap}
+  .crafted-text em{font-size:inherit}
+}
