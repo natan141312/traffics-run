@@ -351,34 +351,35 @@ function bindResults() {
 
 /* ---------- trip ---------- */
 function railHtml(rows) {
+  const tag = (r) => ["board", "ride", "walk"].map((k) => (r[k] === undefined ? "" : `data-${k}="${r[k]}"`)).join(" ");
   return `<ol class="rail">${rows.map((r, i) => (r.node
-    ? `<li class="node ${r.node} ${rows[i + 1]?.seg ? `to ${rows[i + 1].seg}` : ""}"><i aria-hidden="true"></i>${r.time ? `<time>${r.time}</time>` : ""}<div><b>${r.title}</b>${r.text ? `<span>${r.text}</span>` : ""}</div></li>`
-    : `<li class="link ${r.seg}"><i aria-hidden="true"></i>${r.body ? `<div>${r.body}</div>` : ""}</li>`)).join("")}</ol>`;
+    ? `<li ${tag(r)} class="node ${r.node} ${rows[i + 1]?.seg ? `to ${rows[i + 1].seg}` : ""}"><i aria-hidden="true"></i>${r.time ? `<time>${r.time}</time>` : ""}<div><b>${r.title}</b>${r.text ? `<span>${r.text}</span>` : ""}</div></li>`
+    : `<li ${tag(r)} class="link ${r.seg}"><i aria-hidden="true"></i>${r.body ? `<div>${r.body}</div>` : ""}</li>`)).join("")}</ol>`;
 }
 const where = (leg, stop) => (leg.kind === "train" ? `תחנת הרכבת ${esc(stop.name)}` : esc(stop.name));
 const platform = (stop) => (stop.platform ? `רציף ${esc(stop.platform)}` : "");
-const walkRow = (sec) => ({ seg: "walk", body: `<p class="ride">${icons.walk}הליכה, ${minutes(sec)} דק׳</p>` });
+const walkRow = (sec, leg) => ({ walk: leg, seg: "walk", body: `<p class="ride">${icons.walk}הליכה, ${minutes(sec)} דק׳</p>` });
 
 function tripRows(t) {
   const rows = [];
-  if (t.walkIn >= 60) rows.push({ node: "start", time: clock(t.depart), title: esc(t.from.label) }, walkRow(t.walkIn));
+  if (t.walkIn >= 60) rows.push({ node: "start", time: clock(t.depart), title: esc(t.from.label) }, walkRow(t.walkIn, 0));
   t.legs.forEach((leg, i) => {
     const first = leg.stops[0], last = leg.stops.at(-1), mid = leg.stops.slice(1, -1);
     const next = t.legs[i + 1];
-    if (!i || leg.walkBefore >= 60) rows.push({ node: i ? "change" : "board", time: clock(leg.depart), title: where(leg, first), text: [i ? "עולים שוב" : "עולים כאן", platform(first)].filter(Boolean).join(", ") });
+    if (!i || leg.walkBefore >= 60) rows.push({ board: i, node: i ? "change" : "board", time: clock(leg.depart), title: where(leg, first), text: [i ? "עולים שוב" : "עולים כאן", platform(first)].filter(Boolean).join(", ") });
     const count = `${leg.stops.length - 1} ${leg.stops.length === 2 ? "תחנה" : "תחנות"}, ${duration(leg.arrive - leg.depart)}`;
-    rows.push({ seg: leg.kind, body: `<p class="ride">${lineChip(leg)}<span>${leg.headsign ? `לכיוון ${esc(leg.headsign)}` : KINDS[leg.kind]}</span></p>
+    rows.push({ ride: i, seg: leg.kind, body: `<p class="ride">${lineChip(leg)}<span>${leg.headsign ? `לכיוון ${esc(leg.headsign)}` : KINDS[leg.kind]}</span></p>
       <p class="op">${esc(leg.operator)}</p>
       ${mid.length ? `<details><summary>${count}</summary><ul>${mid.map((s) => `<li><time>${clock(s.time)}</time>${esc(s.name)}</li>`).join("")}</ul></details>` : `<p class="op">${count}</p>`}` });
     if (next && next.walkBefore < 60) {
       const wait = minutes(next.depart - leg.arrive);
-      rows.push({ node: "change", time: clock(leg.arrive), title: where(leg, last), text: [`מחליפים כאן, ${wait} דק׳ עד ${clock(next.depart)}`, platform(next.stops[0])].filter(Boolean).join(", ") });
+      rows.push({ board: i + 1, node: "change", time: clock(leg.arrive), title: where(leg, last), text: [`מחליפים כאן, ${wait} דק׳ עד ${clock(next.depart)}`, platform(next.stops[0])].filter(Boolean).join(", ") });
     } else {
       rows.push({ node: next ? "change" : "alight", time: clock(leg.arrive), title: where(leg, last), text: next ? "יורדים והולכים להחלפה" : "יורדים כאן" });
-      if (next) rows.push(walkRow(next.walkBefore));
+      if (next) rows.push(walkRow(next.walkBefore, i + 1));
     }
   });
-  if (t.walkOut >= 60) rows.push(walkRow(t.walkOut), { node: "end", time: clock(t.arrive), title: esc(t.to.label) });
+  if (t.walkOut >= 60) rows.push(walkRow(t.walkOut, t.legs.length), { node: "end", time: clock(t.arrive), title: esc(t.to.label) });
   return rows;
 }
 
@@ -444,7 +445,7 @@ function activeHtml() {
     <div class="progress" role="progressbar" aria-label="התקדמות בנסיעה" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${step}">
       ${t.legs.map((l, i) => `<i class="seg ${l.kind} ${i < t.leg ? "done" : i === t.leg && t.aboard ? "now" : ""}" style="flex-grow:${l.arrive - l.depart}"></i>`).join('<i class="dot change"></i>')}</div>`;
   if (t.leg >= t.legs.length) return `${head}<div class="page"><section class="step alight"><p class="do">הגעת</p><h2>${esc(t.to.label)}</h2>
-      ${t.walkOut >= 60 ? `<p>נשארו ${minutes(t.walkOut)} דק׳ הליכה.</p>` : ""}</section><button type="button" class="primary" id="endBtn">סיום הנסיעה</button></div>`;
+      ${t.walkOut >= 60 ? `<p>נשארו ${minutes(t.walkOut)} דק׳ הליכה.</p>` : ""}</section><button type="button" class="primary" id="endBtn">סיום הנסיעה</button>${liveRail(t)}</div>`;
   const leg = t.legs[t.leg], next = t.legs[t.leg + 1];
   const stop = t.aboard ? leg.stops.at(-1) : leg.stops[0];
   const time = t.aboard ? leg.arrive : leg.depart;
@@ -463,10 +464,55 @@ function activeHtml() {
     ${t.aboard ? '<button type="button" class="primary" id="offBtn">ירדתי</button>' : ""}
     ${next ? `<p class="next">אחר כך: ${lineChip(next)} ב־${clock(next.depart)} מ${where(next, next.stops[0])}</p>` : ""}
     ${guestNote()}<p class="note">הסימון ידני. האפליקציה לא עוקבת אחרי המיקום שלך ולא מנחשת.</p>
+    ${liveRail(t)}
     <button type="button" class="text-btn" id="endBtn">ביטול הנסיעה</button></div>`;
 }
 
+// The whole route under the next step, with a vehicle that moves along it.
+const liveRail = (t) => `<h2>איפה אני במסלול</h2><p class="note" id="nextStop"></p>
+  <div class="live-rail">${railHtml(tripRows(t))}<span class="veh" id="veh" aria-hidden="true"></span></div>
+  <p class="note">התנועה מחושבת משעות הלוח ומהסימון שלך, לא ממיקום או מזמן אמת.</p>`;
+
+// Seconds since the start of the trip's service day, in Israel.
+function serviceSeconds(date) {
+  const [h, m, s] = new Date().toLocaleTimeString("sv-SE", { timeZone: "Asia/Jerusalem" }).split(":").map(Number);
+  return (Date.parse(israelToday()) - Date.parse(date)) / 1000 + h * 3600 + m * 60 + s;
+}
+
+// Where the vehicle (or the walker) belongs right now: an element of the rail and how far into it.
+function position(t, now) {
+  const clamp = (x) => Math.min(1, Math.max(0, x));
+  const leg = t.legs[t.leg];
+  if (leg && t.aboard) return { sel: `[data-ride="${t.leg}"]`, f: clamp((now - leg.depart) / (leg.arrive - leg.depart)), icon: leg.kind, moving: true };
+  const sec = !leg ? t.walkOut : t.leg ? leg.walkBefore : t.walkIn;
+  const from = !leg ? t.arrive - t.walkOut : leg.depart - sec;
+  if (sec >= 60 && now >= from && now < from + sec) return { sel: `[data-walk="${t.leg}"]`, f: (now - from) / sec, icon: "walk", moving: true };
+  if (!leg) return { sel: "li:last-child", f: 0, icon: "walk" };
+  if (now < from && t.leg === 0 && sec >= 60) return { sel: "li:first-child", f: 0, icon: "walk" };
+  return { sel: `[data-board="${t.leg}"]`, f: 0, icon: "walk" };
+}
+
+function moveVehicle() {
+  const veh = $("#veh"), t = S.active;
+  if (!veh || !t) return;
+  const now = serviceSeconds(t.date), p = position(t, now);
+  const spot = view.querySelector(`.live-rail ${p.sel}`);
+  if (!spot) return;
+  // On a line the vehicle travels its length; on a stop it sits on the dot.
+  const y = spot.offsetTop + (spot.classList.contains("node") ? 13 : p.f * spot.offsetHeight);
+  veh.style.top = `${spot.closest(".rail").offsetTop + y}px`;
+  veh.classList.toggle("moving", Boolean(p.moving));
+  if (veh.dataset.icon !== p.icon) { veh.innerHTML = icons[p.icon]; veh.dataset.icon = p.icon; }
+  const leg = t.legs[t.leg];
+  const next = leg && t.aboard && leg.stops.find((s, i) => i && s.time > now);
+  $("#nextStop").textContent = next ? `התחנה הבאה לפי הלוח: ${next.name}, ב־${clock(next.time)}` : "";
+  const bar = view.querySelector(".progress .now");
+  if (bar) bar.style.setProperty("--at", `${p.f * 100}%`);
+}
+
 function bindActive() {
+  moveVehicle();
+  requestAnimationFrame(() => $("#veh")?.classList.add("glide"));
   const update = (patch) => { setActive({ ...S.active, ...patch }); render(); };
   $("#toSearch")?.addEventListener("click", () => go("home"));
   $("#aboardBtn")?.addEventListener("click", () => { update({ aboard: !S.active.aboard }); $("#aboardBtn").focus(); });
@@ -582,6 +628,7 @@ const refresh = (...views) => {
   else renderFrame();
 };
 
+setInterval(() => { if (S.view === "active" && !document.hidden) moveVehicle(); }, 1000);
 $("#tabs").addEventListener("click", (e) => {
   const mode = e.target.closest("button")?.dataset.mode;
   if (mode === "active") { if (S.view !== "active") go("active"); } else if (mode) setMode(mode);

@@ -208,6 +208,15 @@ details time{color:var(--soft)}
 .confirm.yes{border-color:var(--go);background:var(--go);color:var(--on-go)}
 .next{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-weight:600}
 
+.live-rail{position:relative}
+.veh{position:absolute;z-index:2;inset-inline-start:11px;width:36px;height:36px;margin-top:-18px;display:grid;place-items:center;border-radius:50%;background:var(--brand);color:#0A122B;border:3px solid var(--card);box-shadow:0 3px 10px rgba(10,18,43,.4);pointer-events:none}
+.veh svg{width:21px;height:21px}
+.veh.glide{transition:top 1s linear}
+.veh.moving::after{content:"";position:absolute;inset:-7px;border-radius:50%;border:3px solid var(--brand);animation:pulse 1.6s ease-out infinite}
+@keyframes pulse{from{opacity:.9;transform:scale(.85)}to{opacity:0;transform:scale(1.35)}}
+.progress .seg.now{position:relative}
+.progress .seg.now::after{content:"";position:absolute;top:50%;inset-inline-start:var(--at,0%);translate:50% -50%;width:18px;height:18px;border-radius:50%;background:var(--brand);border:3px solid #fff;transition:inset-inline-start 1s linear}
+
 /* account */
 .auth{display:grid;gap:16px}
 .plain-field{display:grid;gap:6px}
