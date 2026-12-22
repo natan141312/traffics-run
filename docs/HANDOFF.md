@@ -8,15 +8,20 @@ Owner: Nachman Malka. Reply in Hebrew, short, direct, truth over compliments. Th
 - Done: real timetable search, hybrid bus+train+bus as one route, day/night, owner's logo, saving only when signed in, moving vehicle on the active trip (`liveRail`, `position`, `moveVehicle` in `src/app.js`).
 - Not verified: signed-in saving with a real account, a real phone, device location.
 
-## Alerts and WhatsApp share (done on `redesign`, 22.12.2026; not on live)
+## Alerts and WhatsApp share (on live, 22.12.2026)
 - `src/alerts.js` (pure, tested): banner 5 min (plus the walk to the stop) before boarding, 3 min before getting off or changing, from the timetable. Sound, vibration and system notification after the button "הפעלת צליל והתראות" (`src/sw.js`, no caching). WhatsApp share link in the active trip.
 - Checked at 375px with a simulated clock. Not checked on a real phone: sound, vibration, system notification.
 - "התקנה / הפעלת התראות" (home and active trip): Android install dialog, iPhone Home Screen steps; WhatsApp button inside the alert. Install not tried on a real phone.
 - Proposed, needs the owner's yes: Web Push for a locked phone (own VAPID keys, a subscription store, a delayed-job scheduler such as Upstash QStash; Vercel Hobby cron is daily only).
 - Limit, told in the UI: not reliable with the phone locked or the tab closed (needs Web Push with a server scheduler, or a native app). Automatic WhatsApp needs the paid Meta platform: owner decides.
 
-## Next
-Waiting for the owner: publish to live (merge `redesign` into `main`, deploy project `traffics-run`)?
+## Next task (owner, 22.12.2026). Alerts version 2d76d08 is on live.
+Owner's words: "העיצוב יותר טוב אבל עדיין לא מספיק לטעמי יש מקומות שזה אייקונים לא וואו ותעשה פרופיל ואז שזה במסלול עובד זה מראה בלייב על הקו שזז בתחנות את הלוגו שלך וזמן אמת"
+Work on `redesign`, preview only, ask before publishing.
+1. Icons and design: review every screen at phone size, day and night, enlarged; redraw the weak ones as one set (tabs, buttons, route, empty states). Show before/after screenshots.
+2. Profile screen (tell the owner this reading): name, email, saved routes, alert settings, day/night choice, sign out. Guests see what signing in adds. Saving stays signed-in only; do not rename stored fields.
+3. Active trip: the moving marker is the owner's logo mark, travelling station by station, stops listed, passed ones marked.
+4. Real time: never invent it. (a) Phone GPS from a button tap, stays on the device, places the marker, labelled "לפי המיקום שלך"; fall back to "לפי הלוח" when unavailable or far from the route. (b) Check with real requests whether real vehicle positions exist (Open Bus Stride API; MoT SIRI needs registration): freshness and coverage, then report. Use only if truly current and labelled; ask before any new account or key.
 
 ## Rules
 - Work on `redesign`, deploy the preview only. Merge to `main` or deploy production only after the owner approves that change.
