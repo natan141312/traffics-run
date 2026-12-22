@@ -46,6 +46,16 @@ function watch(user, onRoutes, onError) {
   stopRoutes = F.onSnapshot(q, (snap) => onRoutes(snap.docs.map((d) => ({ id: d.id, ...d.data() }))), onError);
 }
 
+// True only once Google is switched on in the Firebase console, so the button is never a dead end.
+export async function googleEnabled() {
+  try {
+    const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri?key=${firebaseConfig.apiKey}`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ providerId: "google.com", continueUri: location.origin }),
+    });
+    return res.ok;
+  } catch { return false; }
+}
 export const signInGoogle = () => A.signInWithPopup(auth, new A.GoogleAuthProvider());
 export const signIn = (email, password) => A.signInWithEmailAndPassword(auth, email, password);
 export async function register(email, password) {

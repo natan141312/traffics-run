@@ -790,8 +790,7 @@ function accountHtml() {
   const isNew = S.authMode === "register";
   return `
     <section class="bar">${back}<div><h1>${isNew ? "פתיחת חשבון" : "כניסה"}</h1><p>המסלולים השמורים שלך, בכל מכשיר</p></div></section>
-    <div class="page narrow">${perks()}<button type="button" class="google" id="googleBtn"><b aria-hidden="true">G</b>המשך עם Google</button>
-      <p class="or">או עם מייל וסיסמה</p><form id="authForm" class="auth">
+    <div class="page narrow">${perks()}${S.google ? '<button type="button" class="google" id="googleBtn"><b aria-hidden="true">G</b>המשך עם Google</button><p class="or">או עם מייל וסיסמה</p>' : ""}<form id="authForm" class="auth">
         <div class="plain-field"><label for="email">מייל</label><input id="email" type="email" autocomplete="email" inputmode="email" dir="ltr" required/></div>
         <div class="plain-field"><label for="password">סיסמה</label><input id="password" type="password" dir="ltr" autocomplete="${isNew ? "new-password" : "current-password"}" minlength="6" required aria-describedby="pwHint"/>
           ${isNew ? '<small id="pwHint">לפחות 6 תווים</small>' : ""}</div>
@@ -932,6 +931,7 @@ else if (S.active) S.view = "active";
 history.replaceState({ view: S.view }, "", location.pathname);
 render();
 
+account.googleEnabled().then((on) => { S.google = on; if (on) refresh("account"); });
 account.start({
   onUser(user) {
     const entered = !S.user?.emailVerified && user?.emailVerified && S.account === "ready";
