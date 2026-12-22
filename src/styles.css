@@ -1,14 +1,14 @@
 /* Traffics Run — redesign proposal. Tokens: night platform + three signal colors. */
 :root{
-  --bg:#0C1826;          /* night platform */
+  --bg:#101B2A;          /* night platform */
   --surface:#132336;     /* panel */
   --surface-2:#1A2E45;   /* raised / inputs */
   --line:#284059;        /* hairlines */
   --text:#EEF3F8;
   --muted:#93A6BC;
-  --board:#2FBF71;       /* עלייה */
-  --transfer:#F2B530;    /* החלפה */
-  --alight:#3B8EF0;      /* ירידה */
+  --board:#43D598;       /* עלייה */
+  --transfer:#F6C453;    /* החלפה */
+  --alight:#64A4FF;      /* ירידה */
   --stop:#E5484D;        /* עליתי — לא מסומן */
   --focus:#9CC8FF;
   --r-lg:20px; --r-md:12px; --r-sm:8px;
@@ -29,12 +29,12 @@ a{color:inherit}
 
 /* ---------- top bar ---------- */
 .topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;
-  padding:calc(10px + env(safe-area-inset-top)) 18px 10px;background:rgba(12,24,38,.92);
+  padding:calc(10px + env(safe-area-inset-top)) 18px 10px;background:rgba(16,27,42,.92);
   backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
 .brand{display:flex;align-items:center;gap:10px;background:none;border:0;color:inherit;padding:4px;cursor:pointer;text-align:start;font:inherit}
 .brand strong{display:block;font-size:1.05rem;direction:ltr;text-align:right}
 .brand small{display:block;font-size:.78rem;color:var(--muted)}
-.logo{display:grid;place-items:center;width:40px;height:40px;border-radius:11px;background:#081321;border:1px solid var(--line);flex:none}
+.logo{display:grid;place-items:center;width:40px;height:40px;border-radius:11px;background:#101B2A;border:1px solid var(--line);flex:none}
 .logo svg{width:30px;height:30px}
 .logo.small{width:36px;height:36px}
 
@@ -115,7 +115,7 @@ main{flex:1;width:100%;max-width:1040px;margin:0 auto;padding:20px 16px 32px;dis
 .screen-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 .screen-head h2{font-size:clamp(1.8rem,6vw,2.4rem)}
 .screen-head .muted{margin-top:6px;max-width:46ch}
-.live-pill{flex:none;font-size:.8rem;font-weight:600;color:var(--transfer);border:1px solid rgba(242,181,48,.5);border-radius:999px;padding:5px 12px;white-space:nowrap}
+.live-pill{flex:none;font-size:.8rem;font-weight:600;color:var(--transfer);border:1px solid rgba(246,196,83,.5);border-radius:999px;padding:5px 12px;white-space:nowrap}
 .routes{display:grid;gap:14px}
 .route{border:1px solid var(--line);border-radius:var(--r-md);padding:16px;background:var(--bg);display:grid;gap:12px}
 .route header{display:flex;justify-content:space-between;align-items:center;gap:10px}
@@ -124,7 +124,7 @@ main{flex:1;width:100%;max-width:1040px;margin:0 auto;padding:20px 16px 32px;dis
 .confirm-row{display:flex;gap:10px}
 .confirm{flex:1;min-height:52px;border-radius:var(--r-md);font-weight:700;font-size:1rem;border:2px solid;background:transparent}
 .confirm.no{border-color:var(--stop);color:#FF8A8D}
-.confirm.yes{border-color:var(--board);background:var(--board);color:#04210F}
+.confirm.yes{border-color:var(--board);background:var(--board);color:#062416}
 .delete{min-height:52px;padding:0 16px;border-radius:var(--r-md);border:1px solid var(--line);background:transparent;color:var(--muted)}
 .delete:hover{color:var(--text);border-color:var(--stop)}
 .empty{border:1px dashed var(--line);border-radius:var(--r-md);padding:20px;text-align:center;display:grid;gap:6px;color:var(--muted)}
@@ -133,7 +133,7 @@ main{flex:1;width:100%;max-width:1040px;margin:0 auto;padding:20px 16px 32px;dis
 /* ---------- bottom navigation ---------- */
 .bottom-nav{position:fixed;inset-inline:0;bottom:0;z-index:30;display:grid;grid-template-columns:repeat(4,1fr);
   height:calc(var(--nav-h) + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);
-  background:rgba(12,24,38,.96);backdrop-filter:blur(10px);border-top:1px solid var(--line)}
+  background:rgba(16,27,42,.96);backdrop-filter:blur(10px);border-top:1px solid var(--line)}
 .bottom-nav button{position:relative;display:grid;justify-items:center;align-content:center;gap:4px;background:none;border:0;color:var(--muted);font-size:.78rem;font-weight:600}
 .bottom-nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .bottom-nav button.active{color:var(--text)}

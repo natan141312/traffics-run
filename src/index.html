@@ -4,7 +4,11 @@
 <meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
 <title>Traffics Run — המסלול שלך, בזמן אמת</title>
 <meta name="description" content="Traffics Run — מוביט, רכבת והייבריד במסלול אחד מסודר. המסלולים שלך בלבד."/>
-<meta name="theme-color" content="#0C1826"/>
+<meta name="theme-color" content="#101B2A"/>
+<meta property="og:title" content="Traffics Run"/>
+<meta property="og:description" content="המסלול שלך, בלי בלגן. מוביט, רכבת והייבריד במסלול אחד."/>
+<meta property="og:image" content="https://traffics-run.vercel.app/icons/social-1200x630.png"/>
+<meta name="twitter:card" content="summary_large_image"/>
 <link rel="manifest" href="/manifest.webmanifest"/>
 <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48"/>
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png"/>
@@ -21,7 +25,7 @@
 <body>
 <header class="topbar">
   <button class="brand" id="logoBtn" type="button" aria-label="Traffics Run — רענון">
-    <span class="logo" aria-hidden="true"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 38 L24 24 L38 10" fill="none" stroke="#EEF3F8" stroke-width="4" stroke-linecap="round"/><circle cx="10" cy="38" r="6" fill="#2FBF71"/><circle cx="24" cy="24" r="6" fill="#F2B530"/><circle cx="38" cy="10" r="6" fill="#3B8EF0"/></svg></span>
+    <span class="logo" aria-hidden="true"><svg viewBox="190 190 644 644" aria-hidden="true"><path d="M300 732 V530 Q300 408 422 408 H608 Q724 408 724 292" stroke="#CBD8E9" stroke-width="64" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="300" cy="732" r="88" fill="#43D598"/><circle cx="512" cy="408" r="88" fill="#F6C453"/><circle cx="724" cy="292" r="88" fill="#64A4FF"/></svg></span>
     <span><strong>Traffics Run</strong><small>תחבורה ציבורית במסלול אחד</small></span>
   </button>
   <button id="logoutBtn" class="ghost hidden" type="button">יציאה</button>
@@ -45,7 +49,7 @@
     </div>
 
     <div class="card auth-card">
-      <div class="auth-brand"><span class="logo small"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 38 L24 24 L38 10" fill="none" stroke="#EEF3F8" stroke-width="4" stroke-linecap="round"/><circle cx="10" cy="38" r="6" fill="#2FBF71"/><circle cx="24" cy="24" r="6" fill="#F2B530"/><circle cx="38" cy="10" r="6" fill="#3B8EF0"/></svg></span><div><b>Traffics Run</b><small>כניסה מאובטחת לחשבון שלך</small></div></div>
+      <div class="auth-brand"><span class="logo small"><svg viewBox="190 190 644 644" aria-hidden="true"><path d="M300 732 V530 Q300 408 422 408 H608 Q724 408 724 292" stroke="#CBD8E9" stroke-width="64" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="300" cy="732" r="88" fill="#43D598"/><circle cx="512" cy="408" r="88" fill="#F6C453"/><circle cx="724" cy="292" r="88" fill="#64A4FF"/></svg></span><div><b>Traffics Run</b><small>כניסה מאובטחת לחשבון שלך</small></div></div>
       <h2 id="authTitle">ברוך הבא</h2>
       <p id="authHint" class="muted">התחבר עם המייל שלך. משתמש חדש יקבל מייל אימות רשמי מ־Traffics Run.</p>
       <form id="authForm">
@@ -63,7 +67,7 @@
   </section>
 
   <section id="verifyView" class="card verify hidden">
-    <div class="auth-brand"><span class="logo small"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 38 L24 24 L38 10" fill="none" stroke="#EEF3F8" stroke-width="4" stroke-linecap="round"/><circle cx="10" cy="38" r="6" fill="#2FBF71"/><circle cx="24" cy="24" r="6" fill="#F2B530"/><circle cx="38" cy="10" r="6" fill="#3B8EF0"/></svg></span><div><b>Traffics Run</b><small>אימות כתובת מייל</small></div></div>
+    <div class="auth-brand"><span class="logo small"><svg viewBox="190 190 644 644" aria-hidden="true"><path d="M300 732 V530 Q300 408 422 408 H608 Q724 408 724 292" stroke="#CBD8E9" stroke-width="64" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="300" cy="732" r="88" fill="#43D598"/><circle cx="512" cy="408" r="88" fill="#F6C453"/><circle cx="724" cy="292" r="88" fill="#64A4FF"/></svg></span><div><b>Traffics Run</b><small>אימות כתובת מייל</small></div></div>
     <h2>נשלח אליך מייל אימות</h2>
     <p>פתח את המייל מ־<b>Traffics Run</b>, לחץ על כפתור האימות, ותחזור אוטומטית לכאן. אם לא רואה אותו, בדוק גם בספאם.</p>
     <ol class="steps"><li>פתח את תיבת המייל</li><li>לחץ ״אימות כתובת המייל״</li><li>חזור לכאן והמסלולים שלך ייפתחו</li></ol>
