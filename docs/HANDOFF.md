@@ -24,6 +24,11 @@ Owner: Nachman Malka. Reply in Hebrew, short, direct, truth over compliments. Th
 - Real vehicle data: Open Bus Stride API (no key, CORS open) has bus positions for 32 operators, but on 22.12 at 20:32 it was about 15 minutes behind, so it is not used. Judge freshness by `siri_snapshot__snapshot_id`, not `recorded_at_time`. MoT SIRI needs registration: the owner's decision. Rail coverage not checked.
 - The `redesign` checkout is the worktree `D:\programs\TrafficsRun\redesign-wt`; `repo` stays on `main`.
 
+## Owner feedback on the live version (22.12.2026) — fix on the preview, not on live
+- "Where is the profile picture, icons/transitions/lines still bad, the logo should move on the route, login should be Gmail / mail based, not the plain Firebase one."
+- Done on the preview: profile picture (Google photo, or one chosen on the device, stored only there), "המשך עם Google" button, icons on colour tiles, thick coloured lines, screen transitions, bigger logo (`mark.svg` is the logo's own mark) with an orange trail that moves by timetable even before "עליתי", and a labelled demo button.
+- Owner action before the Google button can work: Firebase console → Authentication → Sign-in method → enable Google; Settings → Authorized domains → add traffics-run-redesign.vercel.app.
+
 ## Rules
 - Work on `redesign`, deploy the preview only. Merge to `main` or deploy production only after the owner approves that change.
 - Keep the labels מוביט / רכבת / הייבריד / נסיעה פעילה and the "Crafted by Malka Systems" footer. Route colours: green board, yellow change, blue get off. "עליתי" red unmarked, green marked.

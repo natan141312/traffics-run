@@ -16,6 +16,10 @@ const MESSAGES = {
   "auth/invalid-credential": "המייל או הסיסמה לא נכונים.",
   "auth/too-many-requests": "יותר מדי ניסיונות. חכה קצת ונסה שוב.",
   "auth/network-request-failed": "אין חיבור לאינטרנט. בדוק את החיבור ונסה שוב.",
+  "auth/operation-not-allowed": "כניסה עם Google עוד לא הופעלה.",
+  "auth/unauthorized-domain": "כניסה עם Google לא מאושרת בכתובת הזאת.",
+  "auth/popup-blocked": "הדפדפן חסם את חלון הכניסה. אשר חלונות קופצים ונסה שוב.",
+  "auth/popup-closed-by-user": "חלון הכניסה נסגר לפני שסיימת.",
   "permission-denied": "אין הרשאה. בדוק שהמייל אומת.",
 };
 export const friendlyError = (error) => MESSAGES[error?.code] || "הפעולה לא הצליחה. נסה שוב.";
@@ -42,6 +46,7 @@ function watch(user, onRoutes, onError) {
   stopRoutes = F.onSnapshot(q, (snap) => onRoutes(snap.docs.map((d) => ({ id: d.id, ...d.data() }))), onError);
 }
 
+export const signInGoogle = () => A.signInWithPopup(auth, new A.GoogleAuthProvider());
 export const signIn = (email, password) => A.signInWithEmailAndPassword(auth, email, password);
 export async function register(email, password) {
   const { user } = await A.createUserWithEmailAndPassword(auth, email, password);

@@ -9,7 +9,7 @@
   --panel:#0A122B; --on-ink:#fff; --link:var(--action); --on-go:#fff;
   --edge:#AEBCCC; --field-edge:#8595A8; --hint:#6B7A8F; --hover:#E3EDFB;
   --ln:var(--ink); --gap:var(--card);
-  --tabs:68px;--ic:var(--brand);--paper-ic:var(--card);
+  --tabs:78px;--bus:#0C9C8C;--train:#7046D6;--ic:var(--brand);--paper-ic:var(--card);
   font-family:"IBM Plex Sans Hebrew",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
   font-variant-numeric:tabular-nums;color-scheme:light;
 }
@@ -219,9 +219,11 @@ details time{color:var(--soft)}
 .live-rail .rail li.done>i{background:var(--soft);border-color:var(--soft)}
 .live-rail .rail li.done b,.live-rail .rail li.done>time{color:var(--soft);font-weight:400}
 .live-rail .rail li.done::after{opacity:.3}
-.veh{position:absolute;z-index:2;inset-inline-start:7px;width:44px;height:44px;margin-top:-22px;border-radius:50%;background:#0A122B;border:3px solid var(--brand);box-shadow:0 3px 12px rgba(10,18,43,.45);pointer-events:none}
-.veh img{display:block;width:100%;height:100%;border-radius:50%}
+.veh{position:absolute;z-index:2;inset-inline-start:1px;width:58px;height:58px;margin-top:-29px;padding:6px;border-radius:50%;background:#fff;border:3px solid var(--brand);box-shadow:0 3px 12px rgba(10,18,43,.45);pointer-events:none}
+.veh img{display:block;width:100%;height:100%}
 .veh.glide{transition:top 1s linear}
+.trail{position:absolute;z-index:0;inset-inline-start:25px;width:10px;border-radius:5px;background:var(--brand);box-shadow:0 0 12px var(--brand);pointer-events:none}
+.live-rail .rail li.node>i{z-index:1}
 .veh.moving::after{content:"";position:absolute;inset:-8px;border-radius:50%;border:3px solid var(--brand);animation:pulse 1.6s ease-out infinite}
 @keyframes pulse{from{opacity:.9;transform:scale(.85)}to{opacity:0;transform:scale(1.35)}}
 .source{justify-self:start;padding:4px 12px;border-radius:999px;border:1.5px solid var(--edge);font-weight:600;font-size:.9rem}
@@ -297,3 +299,58 @@ a.ghost-btn{text-decoration:none;color:inherit}
 .choice{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .choice button{display:grid;justify-items:center;gap:4px;min-height:70px;padding:10px 4px;border-radius:14px;border:1.5px solid var(--edge);background:var(--card);font-weight:600}
 .choice button[aria-pressed=true]{border:3px solid var(--action);color:var(--link)}
+
+/* lines: one thick rounded colour per way of travelling */
+.seg,.rail .link.bus>i,.rail .to.bus::after,.rail .link.taxi>i,.rail .to.taxi::after{--ln:var(--bus)}
+.seg.train,.seg.lightrail,.seg.cable,.rail .link:is(.train,.lightrail,.cable)>i,.rail .to:is(.train,.lightrail,.cable)::after{--ln:var(--train)}
+.seg{height:10px;border-radius:5px}
+.seg.train,.seg.lightrail,.seg.cable{border:0;background:repeating-linear-gradient(to left,transparent 0 9px,#fff 9px 13px) center/100% 2px no-repeat var(--ln)}
+.rail .link>i{border-radius:5px}
+.rail .link:is(.train,.lightrail,.cable)>i,.rail .to:is(.train,.lightrail,.cable)::after{background:repeating-linear-gradient(transparent 0 9px,#fff 9px 13px) center/2px 100% no-repeat var(--ln)}
+.rail .to::after{border-radius:5px}
+.rail .node>i{box-shadow:0 0 0 3px var(--card)}
+.chip{border-radius:999px;background:var(--bus);color:#fff;padding-inline:12px}
+.chip.train,.chip.lightrail,.chip.cable{background:var(--train);color:#fff;box-shadow:none}
+.progress .seg{--ln:var(--bus);opacity:.4}
+.progress .seg.train,.progress .seg.lightrail{--ln:var(--train)}
+
+/* icons sit on colour tiles */
+.tabs button svg,.suggest li>svg,.perks li>svg,.choice button>svg{box-sizing:content-box;color:#fff;--ic:#fff;--paper-ic:var(--tile);padding:5px 12px;border-radius:14px;background:linear-gradient(145deg,color-mix(in srgb,var(--tile) 70%,#fff),var(--tile) 70%);box-shadow:0 4px 10px color-mix(in srgb,var(--tile) 45%,transparent)}
+.tabs button svg,.tabs button:not([aria-current]) svg{--ic:#fff;--tile:#013CDC}
+.tabs button[data-mode=moovit] svg{--tile:var(--bus)}
+.tabs button[data-mode=train] svg{--tile:var(--train)}
+.tabs button[data-mode=hybrid] svg{--tile:#E86A00}
+.tabs button:not([aria-current]) svg{filter:saturate(.35);opacity:.75;box-shadow:none}
+.tabs button[aria-current] svg{scale:1.1;transition:scale .25s cubic-bezier(.3,1.6,.5,1)}
+.tabs button[aria-current]{color:var(--ink)}
+.tabs button[aria-current]::before{display:none}
+.live{top:4px}
+.suggest li>svg,.perks li>svg,.choice button>svg{--tile:#013CDC;padding:7px}
+
+/* profile picture and Google */
+.avatar{position:relative;width:76px;height:76px;cursor:pointer;border:3px solid #fff}
+.avatar img,.mini img{width:100%;height:100%;border-radius:50%;object-fit:cover}
+.avatar input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.avatar i{position:absolute;bottom:-2px;inset-inline-end:-4px;width:26px;height:26px;border-radius:50%;background:#fff;color:#0A122B;display:grid;place-items:center;font-style:normal}
+.avatar:focus-within{outline:3px solid var(--alight)}
+.mini{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--brand);color:#0A122B;overflow:hidden}
+.google{display:flex;align-items:center;justify-content:center;gap:12px;min-height:56px;border-radius:999px;background:#fff;color:#1F1F1F;border:1.5px solid #C9D1DD;font-weight:700;font-size:1.05rem;box-shadow:0 4px 14px rgba(10,18,43,.12)}
+.google b{font-size:1.4rem;color:#4285F4}
+.or{text-align:center;color:var(--soft);font-size:.9rem}
+
+/* screen changes */
+::view-transition-old(root){animation:out .18s ease-in both}
+::view-transition-new(root){animation:in .28s cubic-bezier(.2,.8,.2,1) both;--from:-28px}
+[data-nav=back]::view-transition-new(root){--from:28px}
+.tabs{view-transition-name:tabs}
+.top{view-transition-name:top}
+@keyframes out{to{opacity:0}}
+@keyframes in{from{opacity:0;transform:translateX(var(--from))}}
+@media (prefers-reduced-motion:reduce){::view-transition-old(root),::view-transition-new(root){animation:none}}
+
+/* the live rail has a wider lane, so the logo never covers a station name */
+.live-rail .rail li.node{grid-template-columns:48px 1fr auto;gap:0 10px}
+.live-rail .rail li.node>i{justify-self:center}
+.live-rail .rail .to::after{inset-inline-start:19px}
+.live-rail .veh{inset-inline-start:16px;width:48px;height:48px;margin-top:-24px;padding:4px}
+.live-rail .trail{inset-inline-start:35px}
