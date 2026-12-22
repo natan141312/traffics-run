@@ -20,11 +20,12 @@
 <meta name="apple-mobile-web-app-title" content="Traffic Run"/>
 <link rel="preconnect" href="https://fonts.googleapis.com"/><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Hebrew:wght@400;500;600;700&display=swap"/>
+<script src="./theme.js"></script>
 <link rel="stylesheet" href="./styles.css"/>
 </head>
 <body>
 <header class="top">
-  <button class="brand" id="homeBtn" type="button" aria-label="Traffic Run, למסך החיפוש"><img src="/icons/logo.svg" width="172" height="29" alt=""/></button>
+  <button class="brand" id="homeBtn" type="button" aria-label="Traffic Run, למסך החיפוש"><img class="day-only" src="/icons/logo.svg" width="172" height="29" alt=""/><img class="night-only" src="/icons/logo-night.svg" width="172" height="29" alt=""/></button>
   <button class="account-btn" id="accountBtn" type="button"></button>
 </header>
 <main id="view" tabindex="-1"></main>
