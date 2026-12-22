@@ -3,7 +3,7 @@
 import { createSign } from "node:crypto";
 import { connect } from "node:tls";
 
-export const SITE = "https://traffics-run.vercel.app";
+export const SITE = "https://trafficrun.vercel.app";
 
 export function mailHtml(link) {
   const stop = (color, label) => `<td><div style="width:18px;height:18px;border-radius:50%;background:${color};margin:0 auto 6px"></div>${label}</td>`;

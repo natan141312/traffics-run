@@ -4,7 +4,7 @@
 Owner: Nachman Malka. Reply in Hebrew, short, direct, truth over compliments. They often read over Remote Control, so end with the question in one sentence.
 
 ## State
-- Live: https://traffics-run.vercel.app (branch `main`). Preview copy: https://traffics-run-redesign.vercel.app (branch `redesign`).
+- Live: https://trafficrun.vercel.app (branch `main`). Preview copy: https://traffics-run-redesign.vercel.app (branch `redesign`).
 - Done: real timetable search, hybrid bus+train+bus as one route, day/night, owner's logo, saving only when signed in, moving vehicle on the active trip (`liveRail`, `position`, `moveVehicle` in `src/app.js`).
 - Not verified: signed-in saving with a real account, a real phone, device location.
 
@@ -63,3 +63,5 @@ Owner: Nachman Malka. Reply in Hebrew, short, direct, truth over compliments. Th
 
 ## Context rule (owner's request)
 When the context is about half full, or a phase ends: update this file, commit, and continue in a new session started from it instead of compacting.
+
+- Address: https://trafficrun.vercel.app (23.12, added to Vercel and Firebase authorized domains). The old traffics-run.vercel.app still works. traffic-run.vercel.app belongs to someone else.
