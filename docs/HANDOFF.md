@@ -15,7 +15,7 @@ Owner: Nachman Malka. Reply in Hebrew, short, direct, truth over compliments. Th
 - Proposed, needs the owner's yes: Web Push for a locked phone (own VAPID keys, a subscription store, a delayed-job scheduler such as Upstash QStash; Vercel Hobby cron is daily only).
 - Limit, told in the UI: not reliable with the phone locked or the tab closed (needs Web Push with a server scheduler, or a native app). Automatic WhatsApp needs the paid Meta platform: owner decides.
 
-## Icons, profile, live logo, phone position (on the preview, 22.12.2026; NOT on live, waiting for the owner's yes)
+## Icons, profile, live logo, phone position (on live since 22.12.2026, 647d86d, owner approved)
 - `src/icons.js`: one redrawn family with an accent (`--ic`), own icons for light rail / cable / taxi, art on empty screens.
 - Profile (the account screen): name (Firebase `displayName`), email, saved routes, alerts on/off, theme auto/day/night (`tr:theme`, read by `theme.js`), sign out. Guests see what signing in adds.
 - Active trip: every stop listed, passed ones greyed, the logo mark (`src/icons/mark.svg`) moves between stop dots.
