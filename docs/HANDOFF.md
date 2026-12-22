@@ -39,6 +39,11 @@ Owner: Nachman Malka. Reply in Hebrew, short, direct, truth over compliments. Th
 - Google button (sign-in and sign-up) is built and hidden until the provider is on. Apple sign-in not built: needs a paid Apple Developer account, owner decides.
 - Owner dislikes the tab icons and may send reference images: wait for them before redrawing.
 
+## Next: UI and brand upgrade from the Gemini design (owner brief, 22.12.2026) — WAITING for assets
+- Assets: Drive folder https://drive.google.com/drive/folders/1gLBhiWIfhufZnZySvvPF4G8mCE04ybXI (empty on 22.12; wait, do not use older GPT designs). Start this in a fresh session.
+- Keep a restore point. Apply the logo to favicon and PWA/iOS/Android icons; one design system (colors, type, spacing, cards, buttons, loading and error states); sign-in, no-active-trip, single and combined route screens per the mockups; light/dark, RTL, mobile first and desktop; real components.
+- Keep the labels מוביט / רכבת / הייבריד / נסיעה פעילה, the board/change/ride/alight flow with "עליתי", email auth and per-user routes, the Crafted by Malka Systems footer. No real-time claims. No active Google button unless Google sign-in works. No database or rules changes. Test mobile, desktop, RTL, both themes, sign-in, saved routes; preview for approval before live, with what changed and what is not done.
+
 ## Rules
 - Work on `redesign`, deploy the preview only. Merge to `main` or deploy production only after the owner approves that change.
 - Keep the labels מוביט / רכבת / הייבריד / נסיעה פעילה and the "Crafted by Malka Systems" footer. Route colours: green board, yellow change, blue get off. "עליתי" red unmarked, green marked.
