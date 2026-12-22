@@ -6,7 +6,10 @@ import { parseNet } from "../engine/net.mjs";
 
 // Runs against the shipped schedule file, on a date inside its window.
 const net = parseNet(readFileSync("data/net.bin.gz"));
-const date = new Date(Date.parse(net.start) + 3 * 864e5).toISOString().slice(0, 10);
+// A Monday to Wednesday: there is no service to test against on Shabbat.
+let day = Date.parse(net.start) + 2 * 864e5;
+while (![1, 2, 3].includes(new Date(day).getUTCDay())) day += 864e5;
+const date = new Date(day).toISOString().slice(0, 10);
 const id = (q, mode) => ({ id: stops({ q, mode }, net).places[0].id });
 
 test("station search puts the railway station first", () => {
