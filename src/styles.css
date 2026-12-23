@@ -534,8 +534,8 @@ html[data-display=big]{font-size:118%}
 .splash>img{width:260px;height:auto}
 @keyframes splash-out{to{opacity:0;visibility:hidden}}
 .splash .road{height:170px;width:min(320px,86vw)}
-.splash .road .walker{background-image:url(/art/walk/kid-clear.webp)}
-.splash .road .walker,.walker[style*=kid-clear]{background-color:transparent;border-radius:0}
+
+.splash .road .walker,.walker[style*="-clear."]{background-color:transparent;border-radius:0}
 .splash .road .walker{width:140px;animation:walk .7s step-end infinite,cross 2.8s linear forwards}
 .loader .road{height:130px}
 .loader .road .walker{width:104px}
