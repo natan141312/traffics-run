@@ -97,6 +97,11 @@ Full notes: `D:\programs\מנוע סדרות\traffic-run-compare-handoff.md`. On
 - Also for the owner: a stronger password policy in Firebase; whether the team ID and local paths stay in this public file.
 - Owner actions: publish this to live after checking the preview (include a real Google login and saving a route under the new headers); compare `firestore.rules` with the console and publish; add a Vercel Firewall rate limit for /api/* (the code's limits are per instance) before setting the Gmail keys; restrict the Firebase web key by API (a referrer restriction would break the server's lookup); turn on email enumeration protection; check who can open the Drive folder named above.
 
+## Lines and departures (24.12) — redesign preview only, not on live
+- Home button "קווים ויציאות": departures from a station (25 at a time, later ones, any day in the data) and line-number search with variants, stops and departure times. `engine/board.mjs` (tested), `api/departures.js`, `api/lines.js` (240 per minute per address), `src/board.js`.
+- Trains are searched by train number. No "near me" for stations, no real-time.
+- Checked on the local server at 375px and desktop, day and night. Not checked on a real phone. Publishing to live needs the owner's yes.
+
 ## Rules
 - Work on `redesign`, deploy the preview only. Merge to `main` or deploy production only after the owner approves that change.
 - Keep the labels מוביט / רכבת / הייבריד / נסיעה פעילה and the "Crafted by Malka Systems" footer. Route colours: green board, yellow change, blue get off. "עליתי" red unmarked, green marked.

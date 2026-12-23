@@ -4,6 +4,7 @@ import { compassHeading, distanceText, mapsLink, side, towards, turnTo } from ".
 import * as account from "./account.js";
 import { dueAlert, shareText } from "./alerts.js";
 import { reasons } from "./why.js";
+import { boardScreens } from "./board.js";
 
 const MODES = {
   moovit: { label: "מוביט", icon: "bus", what: "אוטובוסים", none: "לא נמצא מסלול באוטובוס בלבד." },
@@ -147,6 +148,7 @@ function homeHtml() {
     </form>
   </section>
   <div class="page">
+    <button type="button" class="board-entry" id="boardBtn">${art("bus", 40)}<span><b>קווים ויציאות</b><small>יציאות מתחנה, ומידע על כל קו</small></span></button>
     ${S.display ? "" : `<section class="first-run"><h2>איך נוח לך לראות?</h2>${displayButtons()}<p class="note">אפשר לשנות בכל רגע בפרופיל.</p></section>`}
     ${explain("כותבים מאיפה ולאן, ולוחצים ״חיפוש מסלול״. אפשר לבחור תחנה מהרשימה שנפתחת.")}
     ${!installed() || !S.alerts ? alertsHtml() : ""}
@@ -172,6 +174,7 @@ const whenText = () => (S.when ? `${dayName(S.when.date)} ${S.when.time}` : "י�
 function bindHome() {
   bindDisplay();
   $("#alertsBtn")?.addEventListener("click", enableAlerts);
+  $("#boardBtn").addEventListener("click", () => go("board"));
   bindField("from");
   bindField("to");
   $("#searchForm").addEventListener("submit", (e) => { e.preventDefault(); runSearch(); });
@@ -199,7 +202,8 @@ function bindSaved() {
   }));
 }
 
-function bindField(key) {
+// stopsOnly: stations of every kind and nothing from the outside search. onChoose runs after a pick.
+function bindField(key, { stopsOnly = false, onChoose } = {}) {
   const input = $(`#${key}`), list = $(`#${key}List`);
   let items = [], current = -1, ticket = 0, timer;
   const close = () => { list.hidden = true; input.setAttribute("aria-expanded", "false"); input.removeAttribute("aria-activedescendant"); current = -1; };
@@ -209,6 +213,7 @@ function bindField(key) {
     ticket++;
     close();
     if (key === "from" && !S.to) $("#to").focus();
+    onChoose?.();
   };
   const mark = (i) => {
     current = i;
@@ -223,19 +228,19 @@ function bindField(key) {
     if (q.length < 2) return close();
     timer = setTimeout(async () => {
       let stopList = [], failed = false, busyServer = false;
-      try { stopList = (await api("stops", { q, mode: S.mode })).places; } catch (error) { failed = true; busyServer = error.status === 429; }
+      try { stopList = (await api("stops", { q, mode: stopsOnly ? undefined : S.mode })).places; } catch (error) { failed = true; busyServer = error.status === 429; }
       if (mine !== ticket) return;
       const show = (places, busy) => {
         items = [...stopList, ...places];
         const rows = items.map((p, i) => `<li id="${key}-${i}" role="option" aria-selected="false">${p.id ? art(p.train ? "train" : "bus", 36) : icons.here}<span><b>${esc(p.name)}</b><small>${esc(p.id ? (p.train ? "תחנת רכבת" : p.city) : p.detail || "מקום")}</small></span></li>`).join("");
-        const note = busy ? "מחפש כתובות ועסקים…" : places.length ? "כתובות ועסקים: © תורמי OpenStreetMap. הטקסט שהוקלד נשלח לשירות החיפוש Photon." : items.length ? "" : busyServer ? "יותר מדי חיפושים ברצף. חכה דקה ונסה שוב." : failed ? "אין חיבור לשרת. נסה שוב." : "לא נמצאו תחנה, כתובת או עסק בשם הזה";
+        const note = busy ? "מחפש כתובות ועסקים…" : places.length ? "כתובות ועסקים: © תורמי OpenStreetMap. הטקסט שהוקלד נשלח לשירות החיפוש Photon." : items.length ? "" : busyServer ? "יותר מדי חיפושים ברצף. חכה דקה ונסה שוב." : failed ? "אין חיבור לשרת. נסה שוב." : `לא נמצאו תחנה${stopsOnly ? "" : ", כתובת או עסק"} בשם הזה`;
         list.innerHTML = rows + (note ? `<li class="empty" role="option" aria-disabled="true">${note}</li>` : "");
         list.hidden = false;
         input.setAttribute("aria-expanded", "true");
         current = -1;
       };
-      show([], q.length >= 3);
-      if (q.length < 3) return;
+      show([], !stopsOnly && q.length >= 3);
+      if (stopsOnly || q.length < 3) return;
       // A longer pause before asking the outside service, so it is not asked on every letter.
       timer = setTimeout(async () => {
         let places = [];
@@ -1121,13 +1126,17 @@ function renderFrame() {
   $("#accountBtn").innerHTML = `<span class="mini">${avatar()}</span><span>${S.user ? "הפרופיל שלי" : "כניסה"}</span>`;
 }
 
+const { boardHtml, bindBoard, lineHtml, bindLine } = boardScreens({ S, $, view, esc, icons, api, clock, dayName, israelToday, israelClock, placeLabel, KINDS, go, render: () => render(), bindField });
+
 const VIEWS = {
+  board: [boardHtml, bindBoard], line: [lineHtml, bindLine],
   home: [homeHtml, bindHome], results: [resultsHtml, bindResults], trip: [tripHtml, bindTrip],
   active: [activeHtml, bindActive], account: [accountHtml, bindAccount], walk: [walkHtml, bindWalk],
 };
 function render() {
   if (S.view !== "active") demo = null;
   if ((S.view === "results" && !S.result) || (S.view === "trip" && !S.trip)) S.view = "home";
+  if (S.view === "line" && !S.line) S.view = "board";
   if (S.view === "walk" && !walkStop(S.active)) S.view = "active";
   if (S.view !== "walk") stopWalk();
   const [html, bind] = VIEWS[S.view];
@@ -1178,7 +1187,7 @@ account.start({
   onVerified: (ok) => toast(ok ? "המייל אומת. אפשר להתחיל." : "קישור האימות כבר לא בתוקף. התחבר ובקש מייל חדש."),
   onUser(user) {
     // Signing out, or another account in the same tab: nothing of the last person stays for the next one.
-    if (S.user && S.user.uid !== user?.uid) Object.assign(S, { active: null, recent: [], from: null, to: null, when: null, result: null, trip: null, afterSignIn: false });
+    if (S.user && S.user.uid !== user?.uid) Object.assign(S, { active: null, recent: [], from: null, to: null, when: null, result: null, trip: null, afterSignIn: false, station: null, line: null, lineQuery: "", day: null });
     const entered = !S.user?.emailVerified && user?.emailVerified && S.account === "ready";
     S.user = user;
     S.account = "ready";

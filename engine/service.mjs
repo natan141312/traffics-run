@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { nearbyPlaces, parseNet, searchPlaces } from "./net.mjs";
+import { findLines, lineInfo, stationBoard } from "./board.mjs";
 import { MODES, dayIndex, plan } from "./plan.mjs";
 import { clientIp, limiter } from "../server/limit.mjs";
 
@@ -48,8 +49,46 @@ export function route({ from, to, date, time, mode = "hybrid" }, net = loadNet()
   return { ...when, trips: plan(net, { from: end(from), to: end(to), ...when, mode }) };
 }
 
+const isDate = (d) => /^\d{4}-\d\d-\d\d$/.test(d ?? "") && !Number.isNaN(Date.parse(d));
+
+// The days the screens may offer: today (or the file's start, if later) to the file's last day.
+function range(net, today) {
+  const iso = (ms) => new Date(ms).toISOString().slice(0, 10);
+  return { first: today > net.start ? today : net.start, last: iso(Date.parse(net.start) + (net.days - 1) * 864e5) };
+}
+
+export function departures({ id, date, after }, net = loadNet()) {
+  const place = typeof id === "string" ? net.places.get(id) : undefined;
+  if (!place) throw new BadRequest("place");
+  const now = israelNow();
+  const day = date === undefined ? now.date : date;
+  if (!isDate(day)) throw new BadRequest("date");
+  const from = after === undefined ? (day === now.date ? now.time : 0) : after;
+  if (!Number.isInteger(from) || from < 0 || from > 2 * 86400) throw new BadRequest("after");
+  const index = dayIndex(net, day);
+  const head = { date: day, ...range(net, now.date) };
+  if (index < 0 || index >= net.days) return { ...head, outOfRange: true, departures: [], next: null };
+  return { ...head, ...stationBoard(net, place, index, from) };
+}
+
+// { q } searches line numbers; { line, date, variant } is one direction from those results.
+export function lines({ q, line, date, variant = 0 }, net = loadNet()) {
+  if (line === undefined) {
+    if (typeof q !== "string" || !q.trim() || q.length > 60) throw new BadRequest("q");
+    return findLines(net, q);
+  }
+  if (!Number.isInteger(line) || line < 0 || line >= net.lines.length) throw new BadRequest("line");
+  if (!Number.isInteger(variant) || variant < 0) throw new BadRequest("variant");
+  const now = israelNow();
+  const day = date === undefined ? now.date : date;
+  if (!isDate(day)) throw new BadRequest("date");
+  const index = dayIndex(net, day);
+  const outOfRange = index < 0 || index >= net.days;
+  return { date: day, ...range(net, now.date), outOfRange, ...lineInfo(net, line, outOfRange ? -1 : index, variant) };
+}
+
 // Per address and minute. Generous, since mobile carriers put many people behind one address.
-const LIMITS = { stops: 600, route: 120 };
+const LIMITS = { stops: 600, route: 120, departures: 240, lines: 240 };
 
 export const handler = (run) => {
   const calls = limiter(LIMITS[run.name] ?? 120, 60000);
