@@ -49,7 +49,7 @@ Owner: Nachman Malka. Reply in Hebrew, short, direct, truth over compliments. Th
 - Enabled in Firebase (provider Google, support email = owner). The button shows on the live site. Not tested: a real Google login. The redesign preview domain is not in Authorized domains, so Google login fails there.
 - The Google popup shows the public name "project-442666452593" (Firebase project setting), owner may want "Traffic Run".
 
-## Gemini images and "alive and personal" (23.12) — on redesign, preview only, waiting for the owner
+## Gemini images and "alive and personal" (23.12) — LIVE since 23.12 (0d15b26), owner approved. Restore point: tag before-characters
 - Used: the two 3-frame sheets (12 characters, `src/art/walk/*.webp`, 3 frames in a strip) and three door icons (swap/board/alight) on the step card.
 - Not used: characters-12 (same figures), loading-screen (flat raster on white, another character, no night version; rebuilt in CSS), bus/train/tram/walk/user icons (the app already has 3D art; walk and user are weak).
 - Done: route line with dots, character (or photo) marker that walks and hops, loading animation, display modes (`tr:display`, choice only), "למה המסלול הזה" (`src/why.js`, tested, timetable numbers only). Checked at 375px in the local server: first-run choice, search loading, route, picker, demo walk, board/swap/alight cards, quick and large-text modes; day and night were not both seen on every screen. No console errors.
