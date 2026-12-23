@@ -15,7 +15,7 @@ export function israelNow(now = new Date()) {
   return { date, time: h * 3600 + m * 60 };
 }
 
-const isPoint = (p) => Number.isFinite(p?.lat) && Number.isFinite(p?.lon) && Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180;
+const isPoint = (p) => Number.isFinite(p?.lat) && Number.isFinite(p?.lon) && p.lat >= 29 && p.lat <= 34 && p.lon >= 34 && p.lon <= 36.5;
 
 export function stops({ q, near, mode }, net = loadNet()) {
   const trainOnly = mode === "train";

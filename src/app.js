@@ -204,7 +204,7 @@ function bindField(key) {
   let items = [], current = -1, ticket = 0, timer;
   const close = () => { list.hidden = true; input.setAttribute("aria-expanded", "false"); input.removeAttribute("aria-activedescendant"); current = -1; };
   const choose = (p) => {
-    S[key] = { id: p.id, label: placeLabel(p) };
+    S[key] = p.id ? { id: p.id, label: placeLabel(p) } : { lat: p.lat, lon: p.lon, label: p.detail ? `${p.name}, ${p.detail}` : p.name };
     input.value = S[key].label;
     ticket++;
     close();
@@ -222,16 +222,26 @@ function bindField(key) {
     const q = input.value.trim(), mine = ++ticket;
     if (q.length < 2) return close();
     timer = setTimeout(async () => {
-      let text;
-      try { items = (await api("stops", { q, mode: S.mode })).places; text = S.mode === "train" ? "לא נמצאה תחנת רכבת בשם הזה" : "לא נמצאה תחנה בשם הזה"; }
-      catch { items = []; text = "אין חיבור לשרת. נסה שוב."; }
+      let stopList = [], failed = false;
+      try { stopList = (await api("stops", { q, mode: S.mode })).places; } catch { failed = true; }
       if (mine !== ticket) return;
-      list.innerHTML = items.length
-        ? items.map((p, i) => `<li id="${key}-${i}" role="option" aria-selected="false">${art(p.train ? "train" : "bus", 36)}<span><b>${esc(p.name)}</b><small>${esc(p.train ? "תחנת רכבת" : p.city)}</small></span></li>`).join("")
-        : `<li class="empty" role="option" aria-disabled="true">${text}</li>`;
-      list.hidden = false;
-      input.setAttribute("aria-expanded", "true");
-      current = -1;
+      const show = (places, busy) => {
+        items = [...stopList, ...places];
+        const rows = items.map((p, i) => `<li id="${key}-${i}" role="option" aria-selected="false">${p.id ? art(p.train ? "train" : "bus", 36) : icons.here}<span><b>${esc(p.name)}</b><small>${esc(p.id ? (p.train ? "תחנת רכבת" : p.city) : p.detail || "מקום")}</small></span></li>`).join("");
+        const note = busy ? "מחפש כתובות ועסקים…" : places.length ? "כתובות ועסקים: © תורמי OpenStreetMap. הטקסט שהוקלד נשלח לשירות החיפוש Photon." : items.length ? "" : failed ? "אין חיבור לשרת. נסה שוב." : "לא נמצאו תחנה, כתובת או עסק בשם הזה";
+        list.innerHTML = rows + (note ? `<li class="empty" role="option" aria-disabled="true">${note}</li>` : "");
+        list.hidden = false;
+        input.setAttribute("aria-expanded", "true");
+        current = -1;
+      };
+      show([], q.length >= 3);
+      if (q.length < 3) return;
+      // A longer pause before asking the outside service, so it is not asked on every letter.
+      timer = setTimeout(async () => {
+        let places = [];
+        try { places = (await api("places", { q })).places; } catch { /* stations still work */ }
+        if (mine === ticket) show(places, false);
+      }, 350);
     }, 160);
   });
   input.addEventListener("keydown", (e) => {
