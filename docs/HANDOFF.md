@@ -70,6 +70,18 @@ Open: owner saw THIS ACTION IS INVALID in an email sign-in link. Firebase key an
 - Next: owner picks a route screen direction (`docs/mockups/route-screen.html`, private artifact https://claude.ai/artifact/Cj7PFYpTSKjSbCJc8BSHNQ; A = one ribbon, B = big next-step card), then camera overlay and search of any place (docs/PLAN-NEXT.md).
 - Open: owner reports "This action is invalid" at sign-in on the phone: get a screenshot before touching auth.
 
+## Backlog from a reviewer (23.12, relayed by other sessions; suggestions, not owner approval)
+Full notes: `D:\programs\מנוע סדרות\traffic-run-compare-handoff.md`. One commit each, preview only, after the owner confirms the order:
+1. Active trip from real GPS: progress and get-off alert (check `src/gps.js`, `src/alerts.js` first).
+2. Choose departure or arrival time (check what exists).
+3. Tight-transfer warning.
+4. Favorites home / work / stations, saved only when signed in.
+5. Route and lines map from GTFS.
+6. Alerts with the phone locked: Web Push from a server (iPhone only after Add to Home Screen), timetable-based and said so. Needs a scheduler and VAPID keys the owner stores in Vercel: write a plan and owner steps first, create nothing. WhatsApp: official Business Platform only, needs the owner's account and payment, not now.
+- Checked: Mahane Yehuda to Derech HaTechnion ends with line 71 after a 7-min walk. Walking straight from the Technion stop is 735 m, about 13 min by our estimate, arriving 08:42 against 08:43 by bus. The planner only walks to the destination within 400 m: consider a longer final walk when it arrives no later.
+- Unverified: one console error "unknown error fetching the script" and no service worker registration in the built-in browser.
+- No real-time claims, no Israel Railways API, the SIRI request is the owner's action.
+
 ## Rules
 - Work on `redesign`, deploy the preview only. Merge to `main` or deploy production only after the owner approves that change.
 - Keep the labels מוביט / רכבת / הייבריד / נסיעה פעילה and the "Crafted by Malka Systems" footer. Route colours: green board, yellow change, blue get off. "עליתי" red unmarked, green marked.
