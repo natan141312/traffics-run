@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync } from "node:crypto";
 import { createServer, connect } from "node:net";
-import { message, sendMail, sendVerification } from "../server/mail.mjs";
+import { mailLimits, message, sendMail, sendVerification } from "../server/mail.mjs";
 
 test("the mail is sent in the SMTP order, with the link inside", async (t) => {
   const got = [];
@@ -38,10 +38,32 @@ test("without the keys it says so, and the app falls back to Firebase's mail", a
 });
 test("mail goes only to the address of the signed-in token, once a minute", async () => {
   const sent = [];
-  const deps = { env, apiKey: "k", fetcher: google({ email: "b@example.test" }), send: async (m) => sent.push(m) };
+  const deps = { env, apiKey: "k", fetcher: google({ email: "b@example.test" }), send: async (m) => sent.push(m), limits: mailLimits() };
   assert.equal((await sendVerification({ idToken: "x", email: "other@example.test" }, deps))[0], 200);
   assert.equal(sent[0].to, "b@example.test");
   assert.equal(sent[0].pass, "abcdefgh");
   assert.equal((await sendVerification({ idToken: "x" }, deps))[0], 429);
   assert.equal((await sendVerification({ idToken: "x" }, { ...deps, fetcher: google({ email: "c@example.test", emailVerified: true }) }))[0], 400);
+});
+
+const deps = (email, send, limits = mailLimits()) => ({ env, apiKey: "k", fetcher: google({ email }), send, limits });
+
+test("parallel requests send one mail", async () => {
+  let sent = 0;
+  const d = deps("p@example.test", async () => sent++);
+  const all = await Promise.all(Array.from({ length: 20 }, () => sendVerification({ idToken: "x" }, d)));
+  assert.equal(sent, 1);
+  assert.equal(all.filter(([status]) => status === 429).length, 19);
+});
+test("a failed send does not use up the address", async () => {
+  const limits = mailLimits();
+  await assert.rejects(sendVerification({ idToken: "x" }, deps("f@example.test", async () => { throw new Error("smtp 535"); }, limits)));
+  assert.equal((await sendVerification({ idToken: "x" }, deps("f@example.test", async () => {}, limits)))[0], 200);
+});
+test("past the daily caps the app is told to use Firebase's mail", async () => {
+  const limits = mailLimits();
+  for (let i = 0; i < 5; i++) limits.daily.take("d@example.test");
+  assert.equal((await sendVerification({ idToken: "x" }, deps("d@example.test", async () => {}, limits)))[0], 503);
+  for (let i = 0; i < 200; i++) limits.total.take("all");
+  assert.equal((await sendVerification({ idToken: "x" }, deps("t@example.test", async () => {}, limits)))[0], 503);
 });

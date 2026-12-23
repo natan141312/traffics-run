@@ -2,6 +2,7 @@
 // Environment (set in Vercel, never in the repo): GMAIL_USER, GMAIL_APP_PASSWORD, FIREBASE_SERVICE_ACCOUNT (the key file's JSON).
 import { createSign } from "node:crypto";
 import { connect } from "node:tls";
+import { limiter } from "./limit.mjs";
 
 export const SITE = "https://trafficrun.vercel.app";
 
@@ -73,10 +74,16 @@ async function accessToken(account, fetcher) {
   return access_token;
 }
 
-const sentAt = new Map(); // per server instance: enough to stop a double tap
+// The address is not verified yet, so anyone can register someone else's: cap what the owner's Gmail sends.
+export const mailLimits = () => ({
+  again: limiter(1, 60000), // one address: once a minute
+  daily: limiter(5, 86400000), // one address: five a day
+  total: limiter(200, 86400000), // this instance, under Gmail's daily limit
+});
+const defaultLimits = mailLimits();
 
 // Returns [status, body]. The caller proves who they are with their own sign-in token, so mail goes only to their address.
-export async function sendVerification({ idToken }, { env, apiKey, fetcher = fetch, send = sendMail }) {
+export async function sendVerification({ idToken }, { env, apiKey, fetcher = fetch, send = sendMail, limits = defaultLimits }) {
   const { GMAIL_USER: user, GMAIL_APP_PASSWORD: pass, FIREBASE_SERVICE_ACCOUNT: key } = env;
   if (!user || !pass || !key) return [503, { error: "not-configured" }];
   if (typeof idToken !== "string" || idToken.length > 4000) return [400, { error: "token" }];
@@ -84,13 +91,26 @@ export async function sendVerification({ idToken }, { env, apiKey, fetcher = fet
   try { [person] = (await post(fetcher, `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${apiKey}`, { idToken })).users; }
   catch { return [401, { error: "token" }]; }
   if (!person?.email || person.emailVerified) return [400, { error: "nothing-to-verify" }];
-  if (Date.now() - (sentAt.get(person.email) ?? 0) < 60000) return [429, { error: "too-soon" }];
-  const account = JSON.parse(key);
-  const { oobLink } = await post(fetcher, `https://identitytoolkit.googleapis.com/v1/projects/${account.project_id}/accounts:sendOobCode`,
-    { requestType: "VERIFY_EMAIL", email: person.email, returnOobLink: true }, { Authorization: `Bearer ${await accessToken(account, fetcher)}` });
-  // The link opens our own site, which applies the code, instead of Firebase's plain page.
-  const link = `${SITE}/?mode=verifyEmail&code=${encodeURIComponent(new URL(oobLink).searchParams.get("oobCode"))}`;
-  await send({ user, pass: pass.replace(/\s/g, ""), to: person.email, data: message({ from: user, to: person.email, link }) });
-  sentAt.set(person.email, Date.now());
+  // Taken before the first wait, so parallel requests cannot all pass.
+  // 429 means "already on its way"; 503 makes the app fall back to Firebase's mail.
+  const email = person.email.toLowerCase();
+  if (limits.again.take(email)) return [429, { error: "too-soon" }];
+  if (limits.daily.take(email) || limits.total.take("all")) {
+    limits.again.give(email);
+    return [503, { error: "limit" }];
+  }
+  try {
+    let account;
+    try { account = JSON.parse(key); } catch { throw new Error("service account is not valid JSON"); } // never log the key
+    const { oobLink } = await post(fetcher, `https://identitytoolkit.googleapis.com/v1/projects/${account.project_id}/accounts:sendOobCode`,
+      { requestType: "VERIFY_EMAIL", email: person.email, returnOobLink: true }, { Authorization: `Bearer ${await accessToken(account, fetcher)}` });
+    // The link opens our own site, which applies the code, instead of Firebase's plain page.
+    const link = `${SITE}/?mode=verifyEmail&code=${encodeURIComponent(new URL(oobLink).searchParams.get("oobCode"))}`;
+    await send({ user, pass: pass.replace(/\s/g, ""), to: person.email, data: message({ from: user, to: person.email, link }) });
+  } catch (error) {
+    for (const one of [limits.again, limits.daily]) one.give(email);
+    limits.total.give("all");
+    throw error;
+  }
   return [200, { sent: true }];
 }
