@@ -62,6 +62,11 @@ Solid route line (no dots or gaps), top menu and card layout from 900px width, t
 Picker arrow fixed, character face as profile picture, 2.8s opening screen and 1.8s minimum search loading with the chosen character (boy by default, art/walk/<id>-clear.webp).
 Open: owner saw THIS ACTION IS INVALID in an email sign-in link. Firebase key and authorized domains check out, not reproduced; branded mail is not configured (/api/verify-mail returns 503), so Firebase sends its own mail.
 
+## Walk to the stop (23.12, preview only, not approved for live)
+- `src/walk.js` (pure, tested) and the `walk` view in `src/app.js`: "לך לתחנה" on the step card, compass arrow, straight-line distance, stop number, Google Maps walking link. Checked at 375px with a stubbed position and synthetic compass events. Not checked: a real phone compass (iPhone and Android).
+- Next: owner picks a route screen direction (mockups), then camera overlay and search of any place (docs/PLAN-NEXT.md).
+- Open: owner reports "This action is invalid" at sign-in on the phone: get a screenshot before touching auth.
+
 ## Rules
 - Work on `redesign`, deploy the preview only. Merge to `main` or deploy production only after the owner approves that change.
 - Keep the labels מוביט / רכבת / הייבריד / נסיעה פעילה and the "Crafted by Malka Systems" footer. Route colours: green board, yellow change, blue get off. "עליתי" red unmarked, green marked.
@@ -69,7 +74,7 @@ Open: owner saw THIS ACTION IS INVALID in an email sign-in link. Firebase key an
 - No subagents unless asked. Commit after each finished item.
 
 ## Run, test, deploy
-- `npm run dev` through preview_start "redesign" (`D:\programs\TrafficsRun\.claude\launch.json`, serves `redesign-wt`, port 5180). Tests: `node --test` (35 pass).
+- `npm run dev` through preview_start "redesign" (`D:\programs\TrafficsRun\.claude\launch.json`, serves `redesign-wt`, port 5180). Tests: `node --test` (42 pass).
 - Deploys are manual (no Git link): Vercel connector `create_deployment`, teamId `team_DC5BuZCdpkj0DrZtGzGjJHQK`, skipAutoDetectionConfirmation "1", body `{"name":"traffics-run-redesign","project":"traffics-run-redesign","target":"production","gitSource":{"type":"github","org":"natan141312","repo":"traffics-run","ref":"redesign"}}`. Live: name/project `traffics-run`, ref `main`.
 - Verify deployed files against git with curl + cmp; `node ../gtfs/live.mjs` tests the preview API, `../gtfs/prod.mjs` the live one.
 - Stop numbers (GTFS stop_code, 4th field of `net.stops`): after any merge of data from `main`, rebuild with this branch's `python tools/build_data.py ../gtfs/feed.zip data/net.bin.gz`, or the numbers disappear (the scheduled refresh on `main` uses the old builder until `redesign` is merged).

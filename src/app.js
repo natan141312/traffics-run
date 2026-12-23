@@ -1,5 +1,6 @@
 import { art, emptyArt, icons } from "./icons.js";
 import { locate } from "./gps.js";
+import { compassHeading, distanceText, mapsLink, side, towards, turnTo } from "./walk.js";
 import * as account from "./account.js";
 import { dueAlert, shareText } from "./alerts.js";
 import { reasons } from "./why.js";
@@ -512,6 +513,7 @@ function activeHtml() {
       <p class="step-time"><b>${clock(time)}</b><span>${untilText(t, time)}<small>לפי הלוח</small></span></p>
       <div class="step-line">${lineChip(leg)}<span>${t.aboard ? `${rides === 1 ? "תחנה אחת" : `${rides} תחנות`} מהעלייה` : leg.headsign ? `לכיוון ${esc(leg.headsign)}` : ""}</span>${platform(stop) ? `<b class="plat">${platform(stop)}</b>` : ""}</div>
       ${!t.aboard && walk >= 60 ? `<p class="hint">${icons.walk}${minutes(walk)} דק׳ הליכה עד התחנה</p>` : ""}
+      ${walkStop(t) ? `<button type="button" class="ghost-btn" id="walkBtn">${icons.walk}לך לתחנה</button>` : ""}
       ${t.aboard && rides > 1 ? `<p class="hint">התחנה שלפני: ${esc(leg.stops.at(-2).name)}</p>` : ""}
     </section>
     ${explain(t.aboard ? "כשירדת, לוחצים ״ירדתי״ ועוברים לצעד הבא." : "כשעלית, לוחצים ״עליתי״. המסך מראה רק את הצעד הבא.")}
@@ -774,6 +776,7 @@ function bindActive() {
     $(".live-rail")?.scrollIntoView({ block: "center", behavior: "smooth" });
   });
   $("#alertsBtn")?.addEventListener("click", enableAlerts);
+  $("#walkBtn")?.addEventListener("click", () => { startWalk(); go("walk"); });
   $("#gpsBtn")?.addEventListener("click", () => { if (gps.watch === null) startGps(); else stopGps(); render(); $("#gpsBtn")?.focus(); });
   requestAnimationFrame(() => $("#veh")?.classList.add("glide"));
   const update = (patch) => { setActive({ ...S.active, ...patch }); render(); checkAlerts(); };
@@ -787,6 +790,102 @@ function bindActive() {
     hideAlert();
     go("home");
   });
+}
+
+/* ---------- walk to the stop ---------- */
+// The stop to walk to now: the next boarding, when its position is known.
+function walkStop(t) {
+  const stop = t && !t.aboard && t.legs[t.leg]?.stops[0];
+  return stop && Number.isFinite(stop.lat) ? stop : null;
+}
+
+// Sensors run only while this screen is open; nothing they read is stored or sent.
+let walking = null;
+function startWalk() {
+  stopWalk();
+  const w = (walking = { fix: null, heading: null, turn: 0, denied: false, noCompass: false });
+  w.orient = (event) => {
+    const heading = compassHeading(event, screen.orientation?.angle ?? 0);
+    if (heading === null) return;
+    w.heading = heading;
+    drawWalk();
+  };
+  const listen = () => {
+    if (walking !== w) return;
+    window.addEventListener("deviceorientationabsolute", w.orient);
+    window.addEventListener("deviceorientation", w.orient);
+  };
+  listen();
+  // Some browsers ask first, and only straight from a tap, so nothing is awaited before this. A refusal just means no events.
+  window.DeviceOrientationEvent?.requestPermission?.(true).then(listen, () => {});
+  w.watch = navigator.geolocation?.watchPosition(
+    ({ coords }) => { w.fix = { lat: coords.latitude, lon: coords.longitude, accuracy: coords.accuracy, at: Date.now() }; drawWalk(); },
+    (error) => { if (error.code === 1) { w.denied = true; drawWalk(); } },
+    { enableHighAccuracy: true, maximumAge: 2000 },
+  );
+  w.tick = setInterval(drawWalk, 1000);
+  w.wait = setTimeout(() => { w.noCompass = w.heading === null; drawWalk(); }, 4000);
+}
+function stopWalk() {
+  if (!walking) return;
+  if (walking.watch !== undefined) navigator.geolocation.clearWatch(walking.watch);
+  window.removeEventListener("deviceorientationabsolute", walking.orient);
+  window.removeEventListener("deviceorientation", walking.orient);
+  clearInterval(walking.tick);
+  clearTimeout(walking.wait);
+  walking = null;
+}
+
+function walkHtml() {
+  const t = S.active, leg = t.legs[t.leg], stop = walkStop(t);
+  return `
+  <div class="page walk">
+    <section class="title"><button type="button" class="icon-btn" data-back aria-label="חזרה לנסיעה">${icons.back}</button><h1>לך לתחנה</h1></section>
+    <section class="walk-stop">
+      <h2>${where(leg, stop)}</h2>
+      <p>${stopNo(stop)}${platform(stop) ? `<b class="plat">${platform(stop)}</b>` : ""}</p>
+      <p class="step-line">${lineChip(leg)}<span>יוצא ב־${clock(leg.depart)}, <span id="walkUntil">${untilText(t, leg.depart)}</span> (לפי הלוח)</span></p>
+    </section>
+    ${walking ? `<div class="compass" id="compass" hidden><span id="arrow" aria-hidden="true"><svg viewBox="0 0 100 100"><path d="M50 6 84 88 50 70 16 88Z"/></svg></span></div>
+    <p class="walk-far" id="walkFar"></p><p class="walk-note" id="walkNote" role="status"></p>`
+    : '<button type="button" class="primary" id="walkStart">הפעלת מצפן ומיקום</button>'}
+    <a class="${walking ? "primary" : "ghost-btn"}" target="_blank" rel="noopener" href="${esc(mapsLink(stop))}">נווט בגוגל מפות</a>
+    <p class="note">החץ והמרחק הם בקו ישר, לא לפי רחובות. להוראות הליכה ברחוב, ול־Live View במכשירים תומכים, פתחו את גוגל מפות.</p>
+  </div>`;
+}
+
+// Updates in place: sensor events come many times a second.
+function drawWalk() {
+  const stop = walkStop(S.active);
+  if (!walking || S.view !== "walk" || !stop || !$("#walkFar")) return;
+  const { fix, heading, denied, noCompass } = walking;
+  const good = !denied && fix && fix.accuracy <= 500;
+  const to = good ? towards(fix, stop) : null;
+  const near = to && to.metres <= 30 && fix.accuracy <= 50;
+  const arrow = to && !near && heading !== null;
+  $("#compass").hidden = !arrow;
+  if (arrow) {
+    walking.turn = turnTo(walking.turn, to.bearing - heading);
+    $("#arrow").style.transform = `rotate(${walking.turn}deg)`;
+  }
+  write("#walkFar", near ? "אתה ליד התחנה" : to ? distanceText(to.metres) : "");
+  write("#walkUntil", untilText(S.active, S.active.legs[S.active.leg].depart));
+  write("#walkNote",
+    denied ? "אין הרשאה למיקום. אפשר לאשר בהגדרות הדפדפן, או לנווט בגוגל מפות."
+    : !navigator.geolocation ? "הדפדפן לא תומך במיקום."
+    : !fix ? "מאתר אותך…"
+    : !good ? "המיקום לא מדויק מספיק. צאו לשטח פתוח."
+    : Date.now() - fix.at > 60000 ? "אין מיקום עדכני. המרחק מהקריאה האחרונה."
+    : near ? "בדקו שמספר התחנה בשלט תואם."
+    : arrow ? `בקו ישר. החזיקו את הטלפון שטוח${fix.accuracy > 60 ? `, דיוק המיקום ±${Math.round(fix.accuracy)} מ׳` : ""}.`
+    : noCompass ? `אין מצפן זמין. התחנה מ${side(to.bearing)} לך, בקו ישר.`
+    : "מחפש מצפן…");
+}
+
+function bindWalk() {
+  bindBack();
+  $("#walkStart")?.addEventListener("click", () => { startWalk(); render(); });
+  drawWalk();
 }
 
 /* ---------- traveller and display ---------- */
@@ -990,7 +1089,7 @@ function setMode(mode) {
 
 function renderFrame() {
   if (S.account === "ready") rememberFace();
-  const onActive = S.view === "active";
+  const onActive = S.view === "active" || S.view === "walk";
   $("#tabs").innerHTML = Object.entries(MODES).map(([key, m]) =>
     `<button type="button" data-mode="${key}" ${!onActive && S.mode === key ? 'aria-current="true"' : ""}>${art(m.icon)}<span>${m.label}</span></button>`).join("")
     + `<button type="button" data-mode="active" ${onActive ? 'aria-current="true"' : ""}>${art("active")}<span>נסיעה פעילה</span>${S.active ? '<i class="live" aria-label="יש נסיעה פעילה"></i>' : ""}</button>`;
@@ -999,11 +1098,13 @@ function renderFrame() {
 
 const VIEWS = {
   home: [homeHtml, bindHome], results: [resultsHtml, bindResults], trip: [tripHtml, bindTrip],
-  active: [activeHtml, bindActive], account: [accountHtml, bindAccount],
+  active: [activeHtml, bindActive], account: [accountHtml, bindAccount], walk: [walkHtml, bindWalk],
 };
 function render() {
   if (S.view !== "active") demo = null;
   if ((S.view === "results" && !S.result) || (S.view === "trip" && !S.trip)) S.view = "home";
+  if (S.view === "walk" && !walkStop(S.active)) S.view = "active";
+  if (S.view !== "walk") stopWalk();
   const [html, bind] = VIEWS[S.view];
   view.className = `view-${S.view}`;
   view.innerHTML = html();

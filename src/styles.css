@@ -203,6 +203,20 @@ details time{color:var(--soft)}
 .plat{margin-inline-start:auto;padding:4px 12px;border-radius:7px;background:var(--change);color:#0A122B}
 .hint{display:flex;align-items:center;gap:6px;color:var(--soft)}
 .hint svg{width:19px;height:19px}
+.walk{text-align:center}
+.walk .title{text-align:start}
+.walk-stop h2{font-size:1.6rem;overflow-wrap:anywhere}
+.walk-stop p{display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap}
+.walk-stop .stop-no{font-size:1.25rem}
+.walk-stop .plat{margin:0}
+.compass{width:min(62vw,240px);aspect-ratio:1;margin:8px auto;border-radius:50%;border:2px solid var(--edge);background:var(--card);display:grid;place-items:center}
+.compass[hidden]{display:none}
+.compass span{width:min(41vw,158px);transition:transform .25s linear}
+.compass svg{display:block;width:100%;height:auto;aspect-ratio:1;fill:var(--action)}
+[data-theme=night] .compass svg{fill:var(--orange)}
+.walk-far{font-size:2.6rem;font-weight:700;font-variant-numeric:tabular-nums}
+.walk-note{color:var(--soft);min-height:1.5em}
+.walk a.primary,.walk a.ghost-btn{display:flex;align-items:center;justify-content:center;text-decoration:none}
 .stop-no{display:inline-block;width:max-content;margin-top:3px;margin-inline-end:6px;padding:1px 9px;border:1.5px solid var(--edge);border-radius:7px;font-size:.88rem;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 .confirm{display:flex;align-items:center;justify-content:center;gap:10px;min-height:66px;border-radius:16px;font-size:1.3rem;font-weight:700;border:3px solid}
 .confirm.no{border-color:var(--stop);color:var(--stop);background:var(--card)}
