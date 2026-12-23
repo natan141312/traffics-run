@@ -92,6 +92,9 @@ Full notes: `D:\programs\מנוע סדרות\traffic-run-compare-handoff.md`. On
 
 ## Security review before launch (23.12) — on redesign, not published
 - Fixed: coordinate bounds (a far-north point hung a function), per-address limits on /api/plan and /api/stops, verification-mail race and caps, security headers (vercel.json), last account's trip cleared on sign-out. XSS checked: clean. No secrets in git history (the Firebase web config is public).
+- ORDER: live (`main`) still has the old coordinate bound. Publish the `isPoint` fix in `engine/service.mjs` to `main` (owner approval needed) before or together with any push of `redesign`: the repo is public and these commits describe the bug.
+- Not verified: published Firestore rules (blocks a public launch), the proposed rules file (never run), Google and email sign-in and saved routes under the new headers, clearing on sign-out, real mail.
+- Also for the owner: a stronger password policy in Firebase; whether the team ID and local paths stay in this public file.
 - Owner actions: publish this to live after checking the preview (include a real Google login and saving a route under the new headers); compare `firestore.rules` with the console and publish; add a Vercel Firewall rate limit for /api/* (the code's limits are per instance) before setting the Gmail keys; restrict the Firebase web key by API (a referrer restriction would break the server's lookup); turn on email enumeration protection; check who can open the Drive folder named above.
 
 ## Rules
