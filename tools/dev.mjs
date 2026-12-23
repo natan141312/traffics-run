@@ -3,13 +3,16 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
 
+// The same security headers as production, so a blocked resource shows up here first.
+const headers = JSON.parse(await readFile("vercel.json", "utf8")).headers[0].headers;
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp", ".ico": "image/x-icon", ".webmanifest": "application/manifest+json" };
 createServer(async (req, res) => {
+  for (const h of headers) res.setHeader(h.key, h.value);
   const path = new URL(req.url, "http://localhost").pathname;
-  if (path === "/api/plan" || path === "/api/stops") {
+  if (path === "/api/plan" || path === "/api/stops" || path === "/api/verify-mail") {
     let body = "";
     for await (const chunk of req) body += chunk;
-    req.body = body ? JSON.parse(body) : {};
+    Object.defineProperty(req, "body", { get: () => (body ? JSON.parse(body) : {}) }); // throws late, as on Vercel
     res.status = (code) => ((res.statusCode = code), res);
     res.json = (data) => { res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify(data)); };
     return (await import(`..${path}.js`)).default(req, res);
