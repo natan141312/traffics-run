@@ -495,3 +495,31 @@ html[data-display=big]{font-size:118%}
 [data-display=big] .tabs button{font-size:.72rem;line-height:1.15}
 .live-rail .rail li.pass>i{box-shadow:none}
 .live-rail .rail li.node:not(:last-child)::after{bottom:-2px}
+
+/* ===== Route line: one solid track from stop to stop, stops sit on it (owner, 23.12) ===== */
+.rail .node>i{border:5px solid var(--board);background:#fff;box-shadow:0 1px 5px rgba(10,18,43,.35)}
+.rail .node.change>i{border-color:var(--change)}
+.rail .node.alight>i{border-color:var(--alight)}
+.rail .node.start>i,.rail .node.end>i{border-color:var(--soft)}
+.rail .to::after{inset-inline-start:9px;width:8px;top:13px;bottom:0;border-radius:0}
+.rail .link>i{width:8px;margin-bottom:-13px;border-radius:0}
+.rail .link:not(.walk)>i,.rail .to:not(.walk)::after{background:var(--ln)}
+.live-rail .rail .to::after{inset-inline-start:20px;bottom:-2px}
+.live-rail .rail li.pass>i{width:14px;height:14px;border:3px solid var(--edge);background:var(--card);box-shadow:none}
+.live-rail .rail li.pass::after{top:0}
+.live-rail .rail li.done>i{background:var(--soft);border-color:var(--soft)}
+
+/* ===== Computer screens: a top menu instead of the phone's bottom bar ===== */
+@media (min-width:900px){
+  body{padding-bottom:0}
+  .top{order:-2}
+  .tabs{order:-1;position:static;display:flex;justify-content:center;gap:8px;min-height:0;padding:8px 16px;border-top:0;border-bottom:1px solid var(--rule)}
+  .tabs button{display:flex;align-items:center;gap:10px;padding:6px 18px;border-radius:999px;font-size:1rem}
+  .tabs button .art3d{width:34px;height:30px}
+  .tabs button:hover,.tabs button[aria-current]{background:var(--hover)}
+  .tabs button[aria-current]::before{display:none}
+  .live{top:4px;inset-inline-start:36px}
+  .search{width:min(720px,100% - 32px);margin:28px auto 0;padding:28px 32px 30px;border:1px solid var(--rule);border-radius:24px}
+  .page{max-width:752px}
+  .toast{bottom:24px}
+}
