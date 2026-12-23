@@ -1,0 +1,28 @@
+// Proposed rules for Traffic Run. Not published by the repo: compare with Firebase console > Firestore > Rules first.
+// Each verified user reads, adds and deletes only their own saved routes. Everything else is closed.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/routes/{routeId} {
+      function owner() {
+        return request.auth != null && request.auth.uid == uid && request.auth.token.email_verified == true;
+      }
+      function short(value, max) {
+        return value is string && value.size() <= max;
+      }
+      allow read, delete: if owner();
+      // The fields written by saveRoute in src/account.js; the app never edits a saved route.
+      allow create: if owner()
+        && request.resource.data.keys().hasOnly(['name', 'from', 'to', 'mode', 'note', 'ownerUid', 'createdAt', 'updatedAt'])
+        && request.resource.data.keys().hasAll(['name', 'from', 'to', 'mode', 'note', 'ownerUid', 'createdAt', 'updatedAt'])
+        && short(request.resource.data.name, 500)
+        && short(request.resource.data.from, 250)
+        && short(request.resource.data.to, 250)
+        && short(request.resource.data.mode, 20)
+        && short(request.resource.data.note, 500)
+        && request.resource.data.ownerUid == uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+    }
+  }
+}
