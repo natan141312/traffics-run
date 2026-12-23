@@ -462,7 +462,7 @@ a.ghost-btn{text-decoration:none;color:inherit}
 .road .walker{scale:-1 1;position:absolute;z-index:2;bottom:14px;width:76px;mix-blend-mode:normal;animation:walk .9s step-end infinite,travel 2.4s linear infinite}
 @keyframes travel{from{right:0}to{right:calc(100% - 76px)}}
 .picker{background:var(--card);border-radius:16px;border:1.5px solid var(--rule);padding:4px 14px}
-.picker summary{min-height:44px;display:list-item;align-content:center;font-weight:700;cursor:pointer}
+.picker summary{font-weight:700}
 .picker-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px;padding-block:8px}
 .picker-grid button{display:grid;justify-items:center;gap:4px;padding:8px 4px;border-radius:14px;border:2px solid transparent;font-size:.85rem}
 .picker-grid button[aria-pressed=true]{border-color:var(--brand);background:var(--hover)}
