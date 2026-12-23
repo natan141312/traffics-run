@@ -36,6 +36,9 @@ export function boardScreens({ S, $, view, esc, icons, api, clock, dayName, isra
   const bar = (title, sub) => `<section class="bar"><button type="button" class="icon-btn" data-back aria-label="חזרה">${icons.back}</button><div><h1>${title}</h1><p>${sub}</p></div></section>`;
   const bindBack = () => view.querySelector("[data-back]").addEventListener("click", () => history.back());
 
+  // Each history entry keeps what it showed, so Back and Forward bring the same station, search and line.
+  const remember = () => history.replaceState({ ...history.state, board: { station: S.station, boardTab: S.boardTab, day: S.day, lineQuery: S.lineQuery, line: S.line && { ...S.line } } }, "");
+
   /* ---------- departures from a station ---------- */
   const depRow = (d, date) => {
     const where = [d.train ? `רכבת ${esc(d.train)}` : esc(d.operator), d.platform ? `רציף ${esc(d.platform)}` : "", d.code && d.kind !== "train" ? `תחנה ${esc(d.code)}` : ""].filter(Boolean).join(" · ");
@@ -57,6 +60,7 @@ export function boardScreens({ S, $, view, esc, icons, api, clock, dayName, isra
   }
 
   function showDepartures(after) {
+    remember();
     if (!S.station) return;
     const body = { id: S.station.id, date: S.day ?? undefined };
     // "Now" moves on, so the list of today is asked again after a few minutes.
@@ -75,7 +79,10 @@ export function boardScreens({ S, $, view, esc, icons, api, clock, dayName, isra
     box.querySelector("[data-again]")?.addEventListener("click", showFound);
     box.querySelectorAll("[data-line]").forEach((b) => b.addEventListener("click", () => openLine(+b.dataset.line)));
   }
-  const showFound = () => S.lineQuery && load("found", S.lineQuery, "lines", { q: S.lineQuery }, drawFound);
+  const showFound = () => {
+    remember();
+    if (S.lineQuery) load("found", S.lineQuery, "lines", { q: S.lineQuery }, drawFound);
+  };
 
   function boardHtml() {
     const tab = (key, title, sub) => `<button type="button" data-tab="${key}" aria-pressed="${S.boardTab === key}"><b>${title}</b><span>${sub}</span></button>`;
@@ -103,7 +110,8 @@ export function boardScreens({ S, $, view, esc, icons, api, clock, dayName, isra
         S.lineQuery = $("#lineQuery").value.trim();
         $("#lineQuery").blur();
         delete slots.found;
-        if (S.lineQuery) showFound(); else $("#boardResult").innerHTML = "";
+        if (!S.lineQuery) $("#boardResult").innerHTML = "";
+        showFound();
       });
       showFound();
     }
@@ -122,7 +130,7 @@ export function boardScreens({ S, $, view, esc, icons, api, clock, dayName, isra
     box.innerHTML = `${dayPick(d)}
       ${d.variants.length > 1 ? `<div class="modes" role="group" aria-label="חלופות של הקו">${d.variants.map((v, i) => `<button type="button" data-variant="${i}" aria-pressed="${i === d.variant}"><b>${i ? `חלופה ${i + 1}` : "המסלול העיקרי"}</b><span>${v.stops} תחנות · ${v.trips} יציאות</span></button>`).join("")}</div>` : ""}
       <h2>יציאות מהתחנה הראשונה</h2>
-      ${d.times.length ? `<ul class="times">${d.times.map((t) => `<li class="${t < now ? "past" : ""}">${clock(t)}</li>`).join("")}</ul>` : `<p class="note">${d.outOfRange ? "אין לוח זמנים לתאריך הזה." : "אין יציאות ביום הזה. אפשר לבחור יום אחר."}</p>`}
+      ${d.times.length ? `<ul class="times">${d.times.map((t) => `<li class="${t < now ? "past" : ""}">${clock(t)}${t >= 86400 ? `<small>${dayName(d.date, t)}</small>` : ""}</li>`).join("")}</ul>` : `<p class="note">${d.outOfRange ? "אין לוח זמנים לתאריך הזה." : "אין יציאות ביום הזה. אפשר לבחור יום אחר."}</p>`}
       <h2>התחנות לפי הסדר</h2>
       <ul class="line-stops">${d.stops.map((s) => `<li><button type="button" data-stop="${esc(s.id)}" data-name="${esc(placeLabel(s))}"><span><b>${esc(s.name)}</b><small>${esc(s.city)}${s.code && d.kind !== "train" ? ` · תחנה ${esc(s.code)}` : ""}</small></span><time>${s.after ? `+${Math.round(s.after / 60)} דק׳` : "מוצא"}</time></button></li>`).join("")}</ul>
       ${status(slot)}`;
@@ -135,6 +143,7 @@ export function boardScreens({ S, $, view, esc, icons, api, clock, dayName, isra
     }));
   }
   function showLine() {
+    remember();
     const body = { line: S.line.id, variant: S.line.variant, date: S.day ?? undefined };
     return load("line", JSON.stringify([body, S.day ?? israelToday()]), "lines", body, drawLine);
   }

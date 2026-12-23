@@ -48,6 +48,7 @@ test("a line number lists each city's line apart, and one direction has stops an
   info.stops.reduce((a, b) => (assert.ok(b.after >= a.after), b));
   assert.ok(net.places.has(info.stops[0].id));
   assert.ok(lines({ q: "480 ירושלים" }, net).lines.length > 0);
+  assert.deepEqual(lines({ q: "קו 480" }, net), lines({ q: "480" }, net));
 });
 
 test("outside the schedule's dates nothing is invented", () => {

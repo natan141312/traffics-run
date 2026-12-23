@@ -1168,7 +1168,7 @@ $("#tabs").addEventListener("click", (e) => {
 });
 $("#homeBtn").addEventListener("click", () => go("home"));
 $("#accountBtn").addEventListener("click", () => S.view !== "account" && go("account"));
-window.addEventListener("popstate", (e) => { S.view = e.state?.view ?? "home"; show(true); });
+window.addEventListener("popstate", (e) => { Object.assign(S, e.state?.board); S.view = e.state?.view ?? "home"; show(true); });
 setInterval(() => { if (S.view === "active" && document.visibilityState === "visible" && !document.activeElement?.closest("#view button")) render(); }, 30000);
 
 const params = new URLSearchParams(location.search);

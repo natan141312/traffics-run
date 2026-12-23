@@ -615,6 +615,7 @@ html[data-display=big]{font-size:118%}
 .deps .chip{justify-content:center;min-width:64px}
 .times{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:6px;padding:0;list-style:none}
 .times li{padding:7px 0;text-align:center;border:1.5px solid var(--rule);border-radius:10px;background:var(--card);font-weight:600;font-variant-numeric:tabular-nums}
+.times small{display:block;font-size:.72rem;font-weight:500}
 .times li.past{color:var(--soft);font-weight:400}
 .line-stops{background:var(--card);border:1.5px solid var(--rule);border-radius:16px;counter-reset:stop}
 .line-stops button::before{counter-increment:stop;content:counter(stop);min-width:2em;color:var(--soft);font-variant-numeric:tabular-nums}

@@ -70,7 +70,7 @@ export function stationBoard(net, place, day, after) {
 
 // "480", "71 חיפה" (number, then words of the first or last stop or city). Trains match their train number.
 export function findLines(net, q, limit = 60) {
-  const [number, ...rest] = q.trim().split(/\s+/);
+  const [number, ...rest] = q.trim().replace(/^קו\s+/, "").split(/\s+/);
   const words = normalize(rest.join(" ")).split(" ").filter(Boolean);
   const hits = directions(net).filter((d) => {
     if (!(d.line ? d.line === number : d.kind === 1 && d.signs.has(number))) return false;
