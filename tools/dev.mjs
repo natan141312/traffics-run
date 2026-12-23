@@ -9,7 +9,7 @@ const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
 createServer(async (req, res) => {
   for (const h of headers) res.setHeader(h.key, h.value);
   const path = new URL(req.url, "http://localhost").pathname;
-  if (path === "/api/plan" || path === "/api/stops" || path === "/api/verify-mail") {
+  if (path === "/api/plan" || path === "/api/stops" || path === "/api/places" || path === "/api/verify-mail") {
     let body = "";
     for await (const chunk of req) body += chunk;
     Object.defineProperty(req, "body", { get: () => (body ? JSON.parse(body) : {}) }); // throws late, as on Vercel

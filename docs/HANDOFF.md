@@ -114,3 +114,7 @@ Full notes: `D:\programs\מנוע סדרות\traffic-run-compare-handoff.md`. On
 When the context is about half full, or a phase ends: update this file, commit, and continue in a new session started from it instead of compacting.
 
 - Address: https://trafficrun.vercel.app (23.12, added to Vercel and Firebase authorized domains). The old traffics-run.vercel.app still works. traffic-run.vercel.app belongs to someone else.
+
+## Address and business search (23.12)
+- `api/places` -> `server/geocode.mjs` -> Photon (OpenStreetMap, free, no key, fair use, no availability guarantee). Address endpoints cannot be saved or kept in recents (no stop id). Coordinates are accepted only inside Israel.
+- Google sign-in shows "The requested action is invalid" on hosts missing from Firebase authorized domains (seen: traffics-run-redesign.vercel.app).
