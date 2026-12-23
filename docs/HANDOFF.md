@@ -81,6 +81,7 @@ Full notes: `D:\programs\מנוע סדרות\traffic-run-compare-handoff.md`. On
 - Checked: Mahane Yehuda to Derech HaTechnion ends with line 71 after a 7-min walk. Walking straight from the Technion stop is 735 m, about 13 min by our estimate, arriving 08:42 against 08:43 by bus. The planner only walks to the destination within 400 m: consider a longer final walk when it arrives no later.
 - Unverified: one console error "unknown error fetching the script" and no service worker registration in the built-in browser.
 - No real-time claims, no Israel Railways API, the SIRI request is the owner's action.
+- SIRI (per https://www.gov.il/he/pages/real_time_information_siri, relayed by another session, not verified): includes Israel Railways (times only, no vehicle position), not the Jerusalem light rail. The request form requires a static IP, so calls must come from a server with a fixed IP, not regular Vercel functions. Do not buy or open a server without the owner's approval; the owner has the form ready to sign.
 
 ## Rules
 - Work on `redesign`, deploy the preview only. Merge to `main` or deploy production only after the owner approves that change.
