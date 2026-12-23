@@ -63,11 +63,11 @@ Picker arrow fixed, character face as profile picture, 2.8s opening screen and 1
 Open: owner saw THIS ACTION IS INVALID in an email sign-in link. Firebase key and authorized domains check out, not reproduced; branded mail is not configured (/api/verify-mail returns 503), so Firebase sends its own mail.
 
 ## Live state (23.12)
-- Live (`main`) is at 69d2974, owner approved. The stop numbers and walk screen on `redesign` are not on `main`: merging them needs a separate approval.
+- LIVE: c46b927, owner approved ("כן, לפרסם"): stop numbers, walk screen, route ribbon (direction A). Restore point: tag before-walk-and-ribbon (69d2974). Live files and /api/plan verified. New work again needs its own approval before `main`.
 
-## Walk to the stop (23.12, preview only, not approved for live)
+## Walk to the stop (23.12)
 - `src/walk.js` (pure, tested) and the `walk` view in `src/app.js`: "לך לתחנה" on the step card, compass arrow, straight-line distance, stop number, Google Maps walking link. Checked at 375px with a stubbed position and synthetic compass events. Not checked: a real phone compass (iPhone and Android).
-- Next: owner picks a route screen direction (`docs/mockups/route-screen.html`, private artifact https://claude.ai/artifact/Cj7PFYpTSKjSbCJc8BSHNQ; A = one ribbon, B = big next-step card), then camera overlay and search of any place (docs/PLAN-NEXT.md).
+- Route screen: the owner chose direction A, built (mockups: `docs/mockups/route-screen.html`, private artifact https://claude.ai/artifact/Cj7PFYpTSKjSbCJc8BSHNQ; A = one ribbon, B = big next-step card). Next: camera overlay and search of any place (docs/PLAN-NEXT.md)., then camera overlay and search of any place (docs/PLAN-NEXT.md).
 - Open: owner reports "This action is invalid" at sign-in on the phone: get a screenshot before touching auth.
 
 ## Backlog from a reviewer (23.12, relayed by other sessions; suggestions, not owner approval)
