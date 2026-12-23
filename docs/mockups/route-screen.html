@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Traffic Run: שני כיוונים למסך המסלול</title>
+<style>
+:root{--bg:#EEF1F7;--card:#fff;--ink:#0A122B;--soft:#56607A;--edge:#D8DEEA;--board:#0F9D63;--change:#F5B301;--off:#1457E6;--bus:#12998A;--train:#6A3FD0;--walk:#8A94AB}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#070D1F;--card:#121B36;--ink:#F2F5FC;--soft:#A7B1CA;--edge:#27325A}}
+:root[data-theme=dark]{--bg:#070D1F;--card:#121B36;--ink:#F2F5FC;--soft:#A7B1CA;--edge:#27325A}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,"Segoe UI",Arial,sans-serif;padding:16px 12px 40px}
+.intro{max-width:780px;margin:0 auto 16px;text-align:center}
+.intro p{color:var(--soft)}
+.wrap{display:flex;flex-wrap:wrap;justify-content:center;gap:24px;align-items:flex-start}
+.phone{width:100%;max-width:375px;border:1px solid var(--edge);border-radius:28px;padding:16px 14px 20px;background:var(--bg)}
+.label{font-size:1.25rem;font-weight:800;margin-bottom:12px;text-align:center}
+.no{display:inline-block;border:1.5px solid var(--edge);border-radius:7px;padding:0 8px;font-weight:700;font-size:.85rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+.chip{display:inline-block;border-radius:999px;padding:1px 12px;color:#fff;font-weight:800}
+.bus{background:var(--bus)}.train{background:var(--train)}
+small,.sub{color:var(--soft);font-size:.88rem}
+b.t{font-variant-numeric:tabular-nums}
+.tag{display:inline-block;font-size:.8rem;font-weight:800;border-radius:6px;padding:0 8px;color:#fff;background:var(--board)}
+.tag.change{background:var(--change);color:#0A122B}.tag.off{background:var(--off)}
+.go{display:block;text-align:center;margin-top:16px;border-radius:999px;background:var(--off);color:#fff;font-weight:800;padding:14px}
+
+/* A: one ribbon */
+.a-head{display:flex;justify-content:space-between;align-items:flex-end;margin:0 4px 14px}
+.a-head b{font-size:2.6rem;letter-spacing:-.02em;line-height:1}
+.row{display:grid;grid-template-columns:62px 34px 1fr;column-gap:10px}
+.row>time{font-weight:800;font-size:1.2rem;font-variant-numeric:tabular-nums}
+.line{position:relative}
+.line::before{content:"";position:absolute;inset-block:0;inset-inline-start:9px;width:16px;background:var(--c)}
+.line.first::before{border-radius:8px 8px 0 0;inset-block-start:6px}
+.line.walk::before{background:repeating-linear-gradient(var(--walk) 0 8px,transparent 8px 14px)}
+.dot{position:absolute;inset-inline-start:4px;top:0;width:26px;height:26px;border-radius:50%;background:var(--card);border:7px solid var(--d);z-index:1}
+.stop{padding-bottom:6px}
+.stop h3{font-size:1.1rem;line-height:1.25}
+.stop .meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:3px}
+.ride{padding:10px 0 18px}
+
+/* B: step cards */
+.hero{background:var(--card);border-radius:22px;padding:18px;border-top:8px solid var(--board);box-shadow:0 12px 30px rgba(0,0,0,.14)}
+.hero .big{display:flex;justify-content:space-between;align-items:baseline;margin:8px 0}
+.hero .big b{font-size:3.4rem;line-height:1;letter-spacing:-.03em}
+.hero h2{font-size:1.5rem;line-height:1.2}
+.sign{display:flex;justify-content:space-between;align-items:center;background:var(--bg);border-radius:14px;padding:10px 14px;margin:12px 0}
+.sign b{font-size:2rem;font-variant-numeric:tabular-nums}
+.strip{display:flex;gap:3px;margin:14px 2px}
+.strip i{height:10px;border-radius:5px;background:var(--c)}
+.card{display:grid;grid-template-columns:auto 1fr;gap:12px;background:var(--card);border-radius:16px;padding:12px 14px;margin-top:10px;border-inline-start:6px solid var(--c)}
+.card>b{font-size:1.25rem}
+.card h3{font-size:1rem;margin:3px 0}
+</style>
+</head>
+<body>
+<header class="intro">
+  <h1>שני כיוונים למסך המסלול</h1>
+  <p>אותה נסיעה אמיתית מהלוח: צפת לתל אביב השלום, 08:30 עד 11:32. דוגמה בלבד, עדיין לא נבנה באתר. בחרו א׳ או ב׳.</p>
+</header>
+<main class="wrap">
+
+<section class="phone" aria-label="כיוון א">
+  <p class="label">א׳: קו אחד רציף</p>
+  <div class="a-head"><div><small>יציאה</small><br><b class="t">08:30</b></div><small>3 שע׳ ו־2 דק׳<br>2 החלפות</small><div><small>הגעה</small><br><b class="t">11:32</b></div></div>
+
+  <div class="row" style="--c:var(--bus)"><time>08:30</time><div class="line first"><span class="dot" style="--d:var(--board)"></span></div>
+    <div class="stop"><h3>ת. מרכזית צפת</h3><div class="meta"><span class="tag">עולים</span><span class="no">תחנה 58002</span><span class="no">רציף 1</span></div></div></div>
+  <div class="row" style="--c:var(--bus)"><span></span><div class="line"></div><div class="ride"><span class="chip bus">361</span> <small>לכיוון חיפה, מרכזית המפרץ<br>21 תחנות, 35 דק׳</small></div></div>
+  <div class="row" style="--c:var(--bus)"><time>09:05</time><div class="line"><span class="dot" style="--d:var(--off)"></span></div>
+    <div class="stop"><h3>ת. רכבת כרמיאל</h3><div class="meta"><span class="tag off">יורדים</span><span class="no">תחנה 3463</span></div></div></div>
+  <div class="row"><span></span><div class="line walk"></div><div class="ride"><small>הליכה 5 דק׳, אחר כך המתנה</small></div></div>
+  <div class="row" style="--c:var(--train)"><time>09:36</time><div class="line first"><span class="dot" style="--d:var(--board)"></span></div>
+    <div class="stop"><h3>תחנת הרכבת כרמיאל</h3><div class="meta"><span class="tag">עולים</span><span class="no">תחנה 17115</span></div></div></div>
+  <div class="row" style="--c:var(--train)"><span></span><div class="line"></div><div class="ride"><span class="chip train">רכבת</span> <small>לכיוון חוף הכרמל, 18 דק׳</small></div></div>
+  <div class="row" style="--c:var(--train)"><time>09:54</time><div class="line"><span class="dot" style="--d:var(--change)"></span></div>
+    <div class="stop"><h3>קרית מוצקין</h3><div class="meta"><span class="tag change">מחליפים, 9 דק׳</span><span class="no">תחנה 17117</span></div></div></div>
+  <div class="row" style="--c:var(--train)"><time>10:03</time><div class="line"></div><div class="ride"><span class="chip train">רכבת</span> <small>לכיוון מודיעין מרכז<br>10 תחנות, שעה ו־29 דק׳</small></div></div>
+  <div class="row"><time>11:32</time><div class="line"><span class="dot" style="--d:var(--off)"></span></div>
+    <div class="stop"><h3>תחנת הרכבת השלום</h3><div class="meta"><span class="tag off">יורדים</span><span class="no">תחנה 17046</span></div></div></div>
+  <span class="go">התחלת נסיעה</span>
+</section>
+
+<section class="phone" aria-label="כיוון ב">
+  <p class="label">ב׳: כרטיס גדול לצעד הבא</p>
+  <div class="hero">
+    <span class="tag">עכשיו: עולים</span>
+    <div class="big"><b class="t">08:30</b><span class="chip bus">361</span></div>
+    <h2>ת. מרכזית צפת</h2>
+    <small>לכיוון חיפה, מרכזית המפרץ</small>
+    <div class="sign"><span><small>המספר על השלט</small><br><b>58002</b></span><span><small>רציף</small><br><b>1</b></span></div>
+    <span class="go">לך לתחנה</span>
+  </div>
+  <div class="strip" aria-hidden="true"><i style="--c:var(--bus);flex:35"></i><i style="--c:var(--walk);flex:6"></i><i style="--c:var(--train);flex:18"></i><i style="--c:var(--change);flex:9"></i><i style="--c:var(--train);flex:89"></i></div>
+  <div class="sub">אחר כך · הגעה <b class="t">11:32</b> · 2 החלפות</div>
+  <div class="card" style="--c:var(--off)"><b class="t">09:05</b><div><span class="tag off">יורדים</span><h3>ת. רכבת כרמיאל</h3><span class="no">תחנה 3463</span> <small>הליכה 5 דק׳</small></div></div>
+  <div class="card" style="--c:var(--board)"><b class="t">09:36</b><div><span class="tag">עולים</span> <span class="chip train">רכבת</span><h3>תחנת הרכבת כרמיאל</h3><span class="no">תחנה 17115</span></div></div>
+  <div class="card" style="--c:var(--change)"><b class="t">09:54</b><div><span class="tag change">מחליפים, 9 דק׳</span><h3>קרית מוצקין</h3><span class="no">תחנה 17117</span> <small>ממשיכים ב־10:03</small></div></div>
+  <div class="card" style="--c:var(--off)"><b class="t">11:32</b><div><span class="tag off">יורדים</span><h3>תחנת הרכבת השלום</h3><span class="no">תחנה 17046</span></div></div>
+</section>
+
+</main>
+</body>
+</html>
