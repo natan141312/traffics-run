@@ -49,15 +49,11 @@ Owner: Nachman Malka. Reply in Hebrew, short, direct, truth over compliments. Th
 - Enabled in Firebase (provider Google, support email = owner). The button shows on the live site. Not tested: a real Google login. The redesign preview domain is not in Authorized domains, so Google login fails there.
 - The Google popup shows the public name "project-442666452593" (Firebase project setting), owner may want "Traffic Run".
 
-## NEXT TASK (owner, 23.12): more alive and personal. Work on `redesign`, preview only, no production deploy, commit per item
-1. Route view between two places still looks "80s": better route line, stops and transfers. The owner loves Gemini's multi-route image; use it as reference. The Final Drive folder has TrafficRun-route.png (no newer file on 23.12); ask if he means another image.
-2. Traveller marker on the route: the user's photo, or a chosen cute original character (people or animals; friendly, fits kids, teens, adults), optionally with the photo; hops/walks by location or timetable. No "live" claims.
-3. Loading screen and logo animation showing someone travelling.
-4. Display modes the user picks (רגיל / כתב גדול / עם הסברים / מהיר), suggested at first run. Do not ask or store birth date, age or military status.
-5. Short contextual guidance grounded in real route data (e.g. why this route). No invented safety claims.
-Simple original art that can be swapped later.
-
-First step, before the list above. Owner (23.12): "ג'מני מעלה לך עכשיו את התמונות, לא יודע מה יצא שם, תראה אם זה טוב לנו, אם כן, תשלב. אני אגיד לך אחרי זה אם משהו לא טוב." Drive folder 10A42ceY_LhsMtp_5B75wN6ciCk38K0CC ("Gemini"): TrafficRun-characters-12.jpg, -animation-humans-3frames.jpg, -animation-animals-3frames.jpg, -loading-screen.jpg, -icons-8set.jpg (more may arrive). Judge critically; cut out and optimize the good ones, skip weak ones and say why. End with screenshots and a short Hebrew report.
+## Gemini images and "alive and personal" (23.12) — on redesign, preview only, waiting for the owner
+- Used: the two 3-frame sheets (12 characters, `src/art/walk/*.webp`, 3 frames in a strip) and three door icons (swap/board/alight) on the step card.
+- Not used: characters-12 (same figures), loading-screen (flat raster on white, another character, no night version; rebuilt in CSS), bus/train/tram/walk/user icons (the app already has 3D art; walk and user are weak).
+- Done: route line with dots, character (or photo) marker that walks and hops, loading animation, display modes (`tr:display`, choice only), "למה המסלול הזה" (`src/why.js`, tested, timetable numbers only). Checked at 375px, day and night, no console errors.
+- Not checked: real phone, photo badge with a signed-in account. No newer route image than TrafficRun-route.png: ask the owner if another was meant.
 
 ## Rules
 - Work on `redesign`, deploy the preview only. Merge to `main` or deploy production only after the owner approves that change.
@@ -66,7 +62,7 @@ First step, before the list above. Owner (23.12): "ג'מני מעלה לך עכ�
 - No subagents unless asked. Commit after each finished item.
 
 ## Run, test, deploy
-- `npm run dev` through preview_start "redesign" (`D:\programs\TrafficsRun\.claude\launch.json`, serves `redesign-wt`, port 5180). Tests: `node --test` (30 pass).
+- `npm run dev` through preview_start "redesign" (`D:\programs\TrafficsRun\.claude\launch.json`, serves `redesign-wt`, port 5180). Tests: `node --test` (35 pass).
 - Deploys are manual (no Git link): Vercel connector `create_deployment`, teamId `team_DC5BuZCdpkj0DrZtGzGjJHQK`, skipAutoDetectionConfirmation "1", body `{"name":"traffics-run-redesign","project":"traffics-run-redesign","target":"production","gitSource":{"type":"github","org":"natan141312","repo":"traffics-run","ref":"redesign"}}`. Live: name/project `traffics-run`, ref `main`.
 - Verify deployed files against git with curl + cmp; `node ../gtfs/live.mjs` tests the preview API, `../gtfs/prod.mjs` the live one.
 - Scheduled task `traffic-run-schedules-refresh` (Sun/Wed 10:30) commits data to `main` and deploys: merge `origin/main` into `redesign` before new work.

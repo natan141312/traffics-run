@@ -492,3 +492,4 @@ html[data-display=big]{font-size:118%}
 .rail .node>i{border-width:5px;box-shadow:0 0 0 3px var(--card),0 2px 8px rgba(10,18,43,.3)}
 .live-rail .rail .to::after{inset-inline-start:16px}
 @media (prefers-reduced-motion:reduce){.walker{animation:none!important}}
+[data-display=big] .tabs button{font-size:.72rem;line-height:1.15}
