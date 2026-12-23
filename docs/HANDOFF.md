@@ -49,6 +49,14 @@ Owner: Nachman Malka. Reply in Hebrew, short, direct, truth over compliments. Th
 - Enabled in Firebase (provider Google, support email = owner). The button shows on the live site. Not tested: a real Google login. The redesign preview domain is not in Authorized domains, so Google login fails there.
 - The Google popup shows the public name "project-442666452593" (Firebase project setting), owner may want "Traffic Run".
 
+## NEXT TASK (owner, 23.12): more alive and personal. Work on `redesign`, preview only, no production deploy, commit per item
+1. Route view between two places still looks "80s": better route line, stops and transfers. The owner loves Gemini's multi-route image; use it as reference. The Final Drive folder has TrafficRun-route.png (no newer file on 23.12); ask if he means another image.
+2. Traveller marker on the route: the user's photo, or a chosen cute original character (people or animals; friendly, fits kids, teens, adults), optionally with the photo; hops/walks by location or timetable. No "live" claims.
+3. Loading screen and logo animation showing someone travelling.
+4. Display modes the user picks (רגיל / כתב גדול / עם הסברים / מהיר), suggested at first run. Do not ask or store birth date, age or military status.
+5. Short contextual guidance grounded in real route data (e.g. why this route). No invented safety claims.
+Simple original art that can be swapped later.
+
 ## Rules
 - Work on `redesign`, deploy the preview only. Merge to `main` or deploy production only after the owner approves that change.
 - Keep the labels מוביט / רכבת / הייבריד / נסיעה פעילה and the "Crafted by Malka Systems" footer. Route colours: green board, yellow change, blue get off. "עליתי" red unmarked, green marked.
