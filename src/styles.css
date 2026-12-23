@@ -523,3 +523,7 @@ html[data-display=big]{font-size:118%}
   .page{max-width:752px}
   .toast{bottom:24px}
 }
+
+/* profile face: the head of the first walking frame */
+.mini{display:block;width:44px;height:44px;border-radius:50%;overflow:hidden;background:#fff;border:2.5px solid var(--brand);flex:none}
+.face{display:block;width:100%;height:100%;border-radius:50%;background:#fff 8.5% 4%/510% 170% no-repeat}

@@ -29,7 +29,9 @@ const store = {
 const signedIn = () => Boolean(S.user?.emailVerified);
 // A picture chosen here stays on this device; a Google account brings its own.
 const photo = () => { try { return localStorage.getItem(`tr:photo:${S.user?.uid}`) || S.user?.photoURL || ""; } catch { return S.user?.photoURL || ""; } };
-const avatar = () => (photo() ? `<img src="${esc(photo())}" alt="" referrerpolicy="no-referrer"/>` : esc([...(S.user.displayName || S.user.email)][0].toUpperCase()));
+const avatar = () => (photo() ? `<img src="${esc(photo())}" alt="" referrerpolicy="no-referrer"/>` : faceHtml());
+// The chosen character's face, or the boy, wherever there is no photo.
+const faceHtml = () => `<span class="face" style="background-image:url(/art/walk/${CHARACTERS[S.avatar] ? S.avatar : "kid"}.webp)"></span>`;
 async function choosePhoto(file) {
   try {
     const image = await createImageBitmap(file), side = Math.min(image.width, image.height);
@@ -968,7 +970,7 @@ function renderFrame() {
   $("#tabs").innerHTML = Object.entries(MODES).map(([key, m]) =>
     `<button type="button" data-mode="${key}" ${!onActive && S.mode === key ? 'aria-current="true"' : ""}>${art(m.icon)}<span>${m.label}</span></button>`).join("")
     + `<button type="button" data-mode="active" ${onActive ? 'aria-current="true"' : ""}>${art("active")}<span>נסיעה פעילה</span>${S.active ? '<i class="live" aria-label="יש נסיעה פעילה"></i>' : ""}</button>`;
-  $("#accountBtn").innerHTML = `${S.user ? `<span class="mini">${avatar()}</span>` : icons.user}<span>${S.user ? "הפרופיל שלי" : "כניסה"}</span>`;
+  $("#accountBtn").innerHTML = `<span class="mini">${S.user ? avatar() : faceHtml()}</span><span>${S.user ? "הפרופיל שלי" : "כניסה"}</span>`;
 }
 
 const VIEWS = {
