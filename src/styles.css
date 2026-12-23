@@ -562,3 +562,25 @@ html[data-display=big]{font-size:118%}
 /* a chosen photo travels as it is: round, not mirrored, no walking frames */
 .road .walker.still{background-size:cover;background-position:center;background-color:#fff;border:3px solid var(--brand);border-radius:50%;scale:1;animation:travel 2.4s linear infinite;aspect-ratio:1}
 .splash .road .walker.still{animation:cross 1.9s linear forwards}
+
+/* route screen: one thick ribbon, times in their own column */
+.ride-head{display:flex;justify-content:space-between;align-items:flex-end;gap:8px;padding:0 4px}
+.ride-head p{display:grid}
+.ride-head b{font-size:2.7rem;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.ride-head small,.ride-head .mid{color:var(--soft);font-size:.9rem;text-align:center}
+.rail.ribbon{padding:18px 12px}
+.rail.ribbon li.node,.rail.ribbon li.link{grid-template-columns:54px 28px minmax(0,1fr);gap:0 8px}
+.rail.ribbon li>time{grid-area:1/1;font-size:1.15rem;font-weight:700;font-variant-numeric:tabular-nums}
+.rail.ribbon li>i{grid-area:1/2;justify-self:center}
+.rail.ribbon li>div{grid-area:1/3}
+.rail.ribbon .node>div{padding-bottom:6px}
+.rail.ribbon .node div>span{display:flex;flex-wrap:wrap;align-items:center;gap:0 6px}
+.rail.ribbon .node>i{width:28px;height:28px;border-width:7px}
+.rail.ribbon .node.start>i,.rail.ribbon .node.end>i{width:18px;height:18px;border-width:4px;margin:5px 0}
+.rail.ribbon .link>i{width:16px;margin-bottom:-14px}
+.rail.ribbon .to::after{inset-inline-start:68px;width:16px;top:14px}
+.rail.ribbon .link>div{padding:10px 0 18px}
+.rail .do-tag{font-style:normal;font-size:.82rem;font-weight:700;border-radius:6px;padding:1px 9px;margin-top:3px;background:var(--board);color:#08231A}
+.rail .do-tag.change{background:var(--change);color:#0A122B}
+.rail .do-tag.off{background:var(--alight);color:#fff}
+.rail.ribbon small{flex-basis:100%;color:var(--soft)}
