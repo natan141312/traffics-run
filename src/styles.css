@@ -547,7 +547,11 @@ html[data-display=big]{font-size:118%}
 /* ===== Opening screen: shown for a while on every load, then fades by itself ===== */
 .splash{position:fixed;z-index:60;inset:0;display:grid;place-content:center;justify-items:center;gap:28px;background:var(--card);color:var(--soft);font-weight:600;font-size:1.15rem;animation:splash-out .3s ease 1.6s forwards}
 [data-theme=night] .splash{background:var(--panel)}
-.splash>img{width:260px;height:auto}
+.splash>b{font-size:2rem;color:var(--ink)}
+.splash>img.hex{width:180px}
+.hex{height:auto;animation:hex-pulse 1.2s ease-in-out infinite alternate}
+@keyframes hex-pulse{to{transform:scale(1.07)}}
+@media (prefers-reduced-motion:reduce){.hex{animation:none}}
 @keyframes splash-out{to{opacity:0;visibility:hidden}}
 .splash .road{height:170px;width:min(320px,86vw)}
 

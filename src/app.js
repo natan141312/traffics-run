@@ -938,7 +938,7 @@ function heroHtml() {
 }
 const splashHero = document.querySelector(".splash .walker");
 if (splashHero) splashHero.outerHTML = heroHtml();
-const loader = () => `<div class="loader" role="status"><div class="road">${heroHtml()}<i></i><i></i><i></i></div><p>מחשב מסלולים…</p></div>`;
+const loader = () => `<div class="loader" role="status"><img class="hex" src="/art/badge.png" width="72" alt=""/><div class="road">${heroHtml()}<i></i><i></i><i></i></div><p>מחשב מסלולים…</p></div>`;
 
 // How the screens look. Only the choice is kept, nothing about who is looking.
 const DISPLAYS = { regular: ["רגיל", "כמו עכשיו"], big: ["כתב גדול", "אותיות וכפתורים גדולים"], explain: ["עם הסברים", "משפט קצר בכל שלב"], quick: ["מהיר", "רק מה שצריך, בלי אנימציות"] };
