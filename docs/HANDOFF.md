@@ -58,6 +58,10 @@ Owner: Nachman Malka. Reply in Hebrew, short, direct, truth over compliments. Th
 ## 23.12, later — LIVE (0164c32), owner approved
 Solid route line (no dots or gaps), top menu and card layout from 900px width, the boy on the loading screen.
 
+## 23.12, evening — LIVE (d53dd04), owner approved
+Picker arrow fixed, character face as profile picture, 2.8s opening screen and 1.8s minimum search loading with the chosen character (boy by default, art/walk/<id>-clear.webp).
+Open: owner saw THIS ACTION IS INVALID in an email sign-in link. Firebase key and authorized domains check out, not reproduced; branded mail is not configured (/api/verify-mail returns 503), so Firebase sends its own mail.
+
 ## Rules
 - Work on `redesign`, deploy the preview only. Merge to `main` or deploy production only after the owner approves that change.
 - Keep the labels מוביט / רכבת / הייבריד / נסיעה פעילה and the "Crafted by Malka Systems" footer. Route colours: green board, yellow change, blue get off. "עליתי" red unmarked, green marked.
