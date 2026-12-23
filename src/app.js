@@ -421,8 +421,8 @@ function tripRows(t) {
       ${mid.length ? `<details><summary>${count}</summary><ul>${mid.map((s) => `<li><time>${clock(s.time)}</time>${esc(s.name)}</li>`).join("")}</ul></details>` : `<p class="op">${count}</p>`}` });
     if (next && next.walkBefore < 60) {
       const wait = minutes(next.depart - leg.arrive);
-      rows.push({ board: i + 1, node: "change", time: clock(leg.arrive), title: where(leg, last), text: [`מחליפים כאן, ${wait} דק׳ עד ${clock(next.depart)}`, platform(next.stops[0])].filter(Boolean).join(", ")
-        + (last.code === next.stops[0].code ? stopNo(last) : `<span class="stop-no">יורדים בתחנה ${esc(last.code)}</span><span class="stop-no">עולים בתחנה ${esc(next.stops[0].code)}</span>`) });
+      rows.push({ board: i + 1, node: "change", time: clock(leg.arrive), title: where(leg, last), text: [`מחליפים כאן, ${wait} דק׳ עד ${clock(next.depart)}`, last.code === next.stops[0].code && platform(next.stops[0])].filter(Boolean).join(", ")
+        + (last.code === next.stops[0].code ? stopNo(last) : `<span class="stop-no">יורדים בתחנה ${esc(last.code)}</span><span class="stop-no">עולים בתחנה ${[esc(next.stops[0].code), platform(next.stops[0])].filter(Boolean).join(", ")}</span>`) });
     } else {
       rows.push({ node: next ? "change" : "alight", time: clock(leg.arrive), title: where(leg, last), text: (next ? "יורדים והולכים להחלפה" : "יורדים כאן") + stopNo(last) });
       if (next) rows.push(walkRow(next.walkBefore, i + 1));
@@ -847,9 +847,10 @@ function walkHtml() {
       <p class="step-line">${lineChip(leg)}<span>יוצא ב־${clock(leg.depart)}, <span id="walkUntil">${untilText(t, leg.depart)}</span> (לפי הלוח)</span></p>
     </section>
     ${walking ? `<div class="compass" id="compass" hidden><span id="arrow" aria-hidden="true"><svg viewBox="0 0 100 100"><path d="M50 6 84 88 50 70 16 88Z"/></svg></span></div>
-    <p class="walk-far" id="walkFar"></p><p class="walk-note" id="walkNote" role="status"></p>`
+    <p class="walk-far" id="walkFar"></p>`
     : '<button type="button" class="primary" id="walkStart">הפעלת מצפן ומיקום</button>'}
     <a class="${walking ? "primary" : "ghost-btn"}" target="_blank" rel="noopener" href="${esc(mapsLink(stop))}">נווט בגוגל מפות</a>
+    ${walking ? '<p class="walk-note" id="walkNote" role="status"></p>' : ""}
     <p class="note">החץ והמרחק הם בקו ישר, לא לפי רחובות. להוראות הליכה ברחוב, ול־Live View במכשירים תומכים, פתחו את גוגל מפות.</p>
   </div>`;
 }
@@ -861,8 +862,11 @@ function drawWalk() {
   const { fix, heading, denied, noCompass } = walking;
   const good = !denied && fix && fix.accuracy <= 500;
   const to = good ? towards(fix, stop) : null;
-  const near = to && to.metres <= 30 && fix.accuracy <= 50;
-  const arrow = to && !near && heading !== null;
+  const fresh = good && Date.now() - fix.at <= 60000;
+  const near = fresh && to.metres <= 30 && fix.accuracy <= 50;
+  // An arrow looks certain, so it needs a new fix whose error is smaller than the way left.
+  const sure = fresh && fix.accuracy < to.metres;
+  const arrow = sure && !near && heading !== null;
   $("#compass").hidden = !arrow;
   if (arrow) {
     walking.turn = turnTo(walking.turn, to.bearing - heading);
@@ -875,8 +879,9 @@ function drawWalk() {
     : !navigator.geolocation ? "הדפדפן לא תומך במיקום."
     : !fix ? "מאתר אותך…"
     : !good ? "המיקום לא מדויק מספיק. צאו לשטח פתוח."
-    : Date.now() - fix.at > 60000 ? "אין מיקום עדכני. המרחק מהקריאה האחרונה."
-    : near ? "בדקו שמספר התחנה בשלט תואם."
+    : !fresh ? "אין מיקום עדכני. המרחק מהקריאה האחרונה."
+    : near ? (S.active.legs[S.active.leg].kind === "train" ? "בדקו ששם התחנה תואם." : "בדקו שמספר התחנה בשלט תואם.")
+    : !sure ? `המיקום לא מדויק מספיק לחץ (±${Math.round(fix.accuracy)} מ׳).`
     : arrow ? `בקו ישר. החזיקו את הטלפון שטוח${fix.accuracy > 60 ? `, דיוק המיקום ±${Math.round(fix.accuracy)} מ׳` : ""}.`
     : noCompass ? `אין מצפן זמין. התחנה מ${side(to.bearing)} לך, בקו ישר.`
     : "מחפש מצפן…");
