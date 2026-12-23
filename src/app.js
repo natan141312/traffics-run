@@ -29,7 +29,9 @@ const store = {
 const signedIn = () => Boolean(S.user?.emailVerified);
 // A picture chosen here stays on this device; a Google account brings its own.
 const photo = () => { try { return localStorage.getItem(`tr:photo:${S.user?.uid}`) || S.user?.photoURL || ""; } catch { return S.user?.photoURL || ""; } };
-const avatar = () => (photo() ? `<img src="${esc(photo())}" alt="" referrerpolicy="no-referrer"/>` : faceHtml());
+// One identity everywhere: a chosen character, otherwise the person's picture, otherwise the boy.
+const myFace = () => (!CHARACTERS[S.avatar] && S.user ? photo() : "");
+const avatar = () => (myFace() ? `<img src="${esc(myFace())}" alt="" referrerpolicy="no-referrer"/>` : faceHtml());
 // The chosen character's face, or the boy, wherever there is no photo.
 const faceHtml = () => `<span class="face" style="background-image:url(/art/walk/${CHARACTERS[S.avatar] ? S.avatar : "kid"}.webp)"></span>`;
 async function choosePhoto(file) {
@@ -38,6 +40,8 @@ async function choosePhoto(file) {
     const canvas = Object.assign(document.createElement("canvas"), { width: 192, height: 192 });
     canvas.getContext("2d").drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, 192, 192);
     localStorage.setItem(`tr:photo:${S.user.uid}`, canvas.toDataURL("image/jpeg", 0.85));
+    S.avatar = "photo";
+    store.set("tr:avatar", S.avatar);
     render();
   } catch { toast("לא הצלחנו לקרוא את התמונה. נסה תמונה אחרת."); }
 }
@@ -268,7 +272,7 @@ async function runSearch() {
   S.result = { loading: true };
   go("results", { replace: S.view === "results" });
   // The walking screen stays long enough to be seen, unless the fast mode was chosen.
-  const seen = new Promise((done) => setTimeout(done, S.display === "quick" ? 0 : 1800));
+  const seen = new Promise((done) => setTimeout(done, S.display === "quick" ? 0 : 1200));
   try {
     const [data] = await Promise.all([api("plan", { from: endBody(S.from), to: endBody(S.to), mode: S.mode, ...S.when }), seen]);
     if (mine !== searchTicket) return;
@@ -793,7 +797,7 @@ function markerHtml() {
 }
 function pickerHtml() {
   const option = (id, label, art) => `<button type="button" data-avatar="${id}" aria-pressed="${S.avatar === id}">${art}<span>${label}</span></button>`;
-  return `<details class="picker"><summary>הדמות שלי במסלול</summary><div class="picker-grid">
+  return `<details class="picker"><summary>הדמות שלי</summary><div class="picker-grid">
     ${option("logo", "הלוגו", '<img src="/art/mark.png" alt=""/>')}
     ${myPhoto() ? option("photo", "התמונה שלי", `<img src="${esc(myPhoto())}" alt="" referrerpolicy="no-referrer"/>`) : ""}
     ${Object.entries(CHARACTERS).map(([id, label]) => option(id, label, walker(id))).join("")}</div>
@@ -812,8 +816,18 @@ function bindPicker() {
 }
 // The chosen character without its white background; the boy until one is chosen.
 const hero = () => `${CHARACTERS[S.avatar] ? S.avatar : "kid"}-clear`;
-document.querySelector(".splash .walker")?.style.setProperty("background-image", `url(/art/walk/${hero()}.webp)`);
-const loader = () => `<div class="loader" role="status"><div class="road">${walker(hero())}<i></i><i></i><i></i></div><p>מחשב מסלולים…</p></div>`;
+// The picture is remembered so the opening screen can show it before sign-in has loaded.
+function rememberFace() {
+  try { if (myFace()) localStorage.setItem("tr:face", myFace()); else localStorage.removeItem("tr:face"); } catch { /* storage is off */ }
+}
+const knownFace = () => { if (S.account === "ready") return myFace(); try { return CHARACTERS[S.avatar] ? "" : localStorage.getItem("tr:face") || ""; } catch { return ""; } };
+function heroHtml() {
+  const face = knownFace();
+  return face ? `<span class="walker still" style="background-image:url('${esc(face)}')"></span>` : walker(hero());
+}
+const splashHero = document.querySelector(".splash .walker");
+if (splashHero) splashHero.outerHTML = heroHtml();
+const loader = () => `<div class="loader" role="status"><div class="road">${heroHtml()}<i></i><i></i><i></i></div><p>מחשב מסלולים…</p></div>`;
 
 // How the screens look. Only the choice is kept, nothing about who is looking.
 const DISPLAYS = { regular: ["רגיל", "כמו עכשיו"], big: ["כתב גדול", "אותיות וכפתורים גדולים"], explain: ["עם הסברים", "משפט קצר בכל שלב"], quick: ["מהיר", "רק מה שצריך, בלי אנימציות"] };
@@ -971,11 +985,12 @@ function setMode(mode) {
 }
 
 function renderFrame() {
+  if (S.account === "ready") rememberFace();
   const onActive = S.view === "active";
   $("#tabs").innerHTML = Object.entries(MODES).map(([key, m]) =>
     `<button type="button" data-mode="${key}" ${!onActive && S.mode === key ? 'aria-current="true"' : ""}>${art(m.icon)}<span>${m.label}</span></button>`).join("")
     + `<button type="button" data-mode="active" ${onActive ? 'aria-current="true"' : ""}>${art("active")}<span>נסיעה פעילה</span>${S.active ? '<i class="live" aria-label="יש נסיעה פעילה"></i>' : ""}</button>`;
-  $("#accountBtn").innerHTML = `<span class="mini">${S.user ? avatar() : faceHtml()}</span><span>${S.user ? "הפרופיל שלי" : "כניסה"}</span>`;
+  $("#accountBtn").innerHTML = `<span class="mini">${avatar()}</span><span>${S.user ? "הפרופיל שלי" : "כניסה"}</span>`;
 }
 
 const VIEWS = {

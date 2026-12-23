@@ -529,16 +529,20 @@ html[data-display=big]{font-size:118%}
 .face{display:block;width:100%;height:100%;border-radius:50%;background:#fff 8.5% 4%/510% 170% no-repeat}
 
 /* ===== Opening screen: shown for a while on every load, then fades by itself ===== */
-.splash{position:fixed;z-index:60;inset:0;display:grid;place-content:center;justify-items:center;gap:28px;background:var(--card);color:var(--soft);font-weight:600;font-size:1.15rem;animation:splash-out .4s ease 2.4s forwards}
+.splash{position:fixed;z-index:60;inset:0;display:grid;place-content:center;justify-items:center;gap:28px;background:var(--card);color:var(--soft);font-weight:600;font-size:1.15rem;animation:splash-out .3s ease 1.6s forwards}
 [data-theme=night] .splash{background:var(--panel)}
 .splash>img{width:260px;height:auto}
 @keyframes splash-out{to{opacity:0;visibility:hidden}}
 .splash .road{height:170px;width:min(320px,86vw)}
 
 .splash .road .walker,.walker[style*="-clear."]{background-color:transparent;border-radius:0}
-.splash .road .walker{width:140px;animation:walk .7s step-end infinite,cross 2.8s linear forwards}
+.splash .road .walker{width:140px;animation:walk .7s step-end infinite,cross 1.9s linear forwards}
 .loader .road{height:130px}
 .loader .road .walker{width:104px}
 @keyframes cross{from{right:0}to{right:calc(100% - 140px)}}
 @media (prefers-reduced-motion:reduce){.splash{display:none}}
 [data-display=quick] .splash{display:none}
+
+/* a chosen photo travels as it is: round, not mirrored, no walking frames */
+.road .walker.still{background-size:cover;background-position:center;background-color:#fff;border:3px solid var(--brand);border-radius:50%;scale:1;animation:travel 2.4s linear infinite;aspect-ratio:1}
+.splash .road .walker.still{animation:cross 1.9s linear forwards}
