@@ -90,6 +90,10 @@ Full notes: `D:\programs\מנוע סדרות\traffic-run-compare-handoff.md`. On
 - Limits: only against a local copy or a separate environment with external providers mocked. Never flood the live site or send load or attack traffic to Firebase, the Transport Ministry or any third party. Load on Vercel only after checking its terms. Live publish and any payment only with the owner's approval.
 
 
+## Security review before launch (23.12) — on redesign, not published
+- Fixed: coordinate bounds (a far-north point hung a function), per-address limits on /api/plan and /api/stops, verification-mail race and caps, security headers (vercel.json), last account's trip cleared on sign-out. XSS checked: clean. No secrets in git history (the Firebase web config is public).
+- Owner actions: publish this to live after checking the preview (include a real Google login and saving a route under the new headers); compare `firestore.rules` with the console and publish; add a Vercel Firewall rate limit for /api/* (the code's limits are per instance) before setting the Gmail keys; restrict the Firebase web key by API (a referrer restriction would break the server's lookup); turn on email enumeration protection; check who can open the Drive folder named above.
+
 ## Rules
 - Work on `redesign`, deploy the preview only. Merge to `main` or deploy production only after the owner approves that change.
 - Keep the labels מוביט / רכבת / הייבריד / נסיעה פעילה and the "Crafted by Malka Systems" footer. Route colours: green board, yellow change, blue get off. "עליתי" red unmarked, green marked.
