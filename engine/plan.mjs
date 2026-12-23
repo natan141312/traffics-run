@@ -291,9 +291,9 @@ function describe(net, j) {
     const headsign = kind === 1 ? net.stops[net.lineStops[net.stopOff[l + 1] - 1]][0] : sign;
     const stops = [];
     for (let p = board; p <= off; p++) {
-      const [name, city, platform] = net.stops[net.lineStops[p]];
+      const [name, city, platform, code] = net.stops[net.lineStops[p]];
       const at = net.lineStops[p];
-      stops.push({ name, city, platform, lat: +net.lat[at].toFixed(5), lon: +net.lon[at].toFixed(5), time: start + (p === board ? net.lineDep[p] : net.lineArr[p]) });
+      stops.push({ name, city, platform, code, lat: +net.lat[at].toFixed(5), lon: +net.lon[at].toFixed(5), time: start + (p === board ? net.lineDep[p] : net.lineArr[p]) });
     }
     return { kind: KIND_NAMES[kind], line, operator, headsign, depart: stops[0].time, arrive: stops.at(-1).time, stops };
   });

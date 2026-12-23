@@ -98,7 +98,7 @@ def build(feed, start):
             continue
         index[sid] = len(info)
         desc = x[h["stop_desc"]]
-        info.append([x[h["stop_name"]].replace("''", '"'), field(desc, "עיר").replace("''", '"'), field(desc, "רציף")])
+        info.append([x[h["stop_name"]].replace("''", '"'), field(desc, "עיר").replace("''", '"'), field(desc, "רציף"), x[h["stop_code"]]])
         lat.append(float(x[h["stop_lat"]]))
         lon.append(float(x[h["stop_lon"]]))
         stop_kind.append(1 if sid in train else 0)

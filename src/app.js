@@ -403,6 +403,8 @@ function railHtml(rows) {
 }
 const where = (leg, stop) => (leg.kind === "train" ? `תחנת הרכבת ${esc(stop.name)}` : esc(stop.name));
 const platform = (stop) => (stop.platform ? `רציף ${esc(stop.platform)}` : "");
+// The number on the sign at the stop. Trips stored before it was kept have none.
+const stopNo = (stop) => (stop.code ? `<span class="stop-no">תחנה ${esc(stop.code)}</span>` : "");
 const walkRow = (sec, leg) => ({ walk: leg, seg: "walk", body: `<p class="ride">${icons.walk}הליכה, ${minutes(sec)} דק׳</p>` });
 
 function tripRows(t) {
@@ -411,16 +413,17 @@ function tripRows(t) {
   t.legs.forEach((leg, i) => {
     const first = leg.stops[0], last = leg.stops.at(-1), mid = leg.stops.slice(1, -1);
     const next = t.legs[i + 1];
-    if (!i || leg.walkBefore >= 60) rows.push({ board: i, node: i ? "change" : "board", time: clock(leg.depart), title: where(leg, first), text: [i ? "עולים שוב" : "עולים כאן", platform(first)].filter(Boolean).join(", ") });
+    if (!i || leg.walkBefore >= 60) rows.push({ board: i, node: i ? "change" : "board", time: clock(leg.depart), title: where(leg, first), text: [i ? "עולים שוב" : "עולים כאן", platform(first)].filter(Boolean).join(", ") + stopNo(first) });
     const count = `${leg.stops.length - 1} ${leg.stops.length === 2 ? "תחנה" : "תחנות"}, ${duration(leg.arrive - leg.depart)}`;
     rows.push({ ride: i, seg: leg.kind, body: `<p class="ride">${lineChip(leg)}<span>${leg.headsign ? `לכיוון ${esc(leg.headsign)}` : KINDS[leg.kind]}</span></p>
       <p class="op">${esc(leg.operator)}</p>
       ${mid.length ? `<details><summary>${count}</summary><ul>${mid.map((s) => `<li><time>${clock(s.time)}</time>${esc(s.name)}</li>`).join("")}</ul></details>` : `<p class="op">${count}</p>`}` });
     if (next && next.walkBefore < 60) {
       const wait = minutes(next.depart - leg.arrive);
-      rows.push({ board: i + 1, node: "change", time: clock(leg.arrive), title: where(leg, last), text: [`מחליפים כאן, ${wait} דק׳ עד ${clock(next.depart)}`, platform(next.stops[0])].filter(Boolean).join(", ") });
+      rows.push({ board: i + 1, node: "change", time: clock(leg.arrive), title: where(leg, last), text: [`מחליפים כאן, ${wait} דק׳ עד ${clock(next.depart)}`, platform(next.stops[0])].filter(Boolean).join(", ")
+        + (last.code === next.stops[0].code ? stopNo(last) : `<span class="stop-no">יורדים בתחנה ${esc(last.code)}</span><span class="stop-no">עולים בתחנה ${esc(next.stops[0].code)}</span>`) });
     } else {
-      rows.push({ node: next ? "change" : "alight", time: clock(leg.arrive), title: where(leg, last), text: next ? "יורדים והולכים להחלפה" : "יורדים כאן" });
+      rows.push({ node: next ? "change" : "alight", time: clock(leg.arrive), title: where(leg, last), text: (next ? "יורדים והולכים להחלפה" : "יורדים כאן") + stopNo(last) });
       if (next) rows.push(walkRow(next.walkBefore, i + 1));
     }
   });
@@ -505,6 +508,7 @@ function activeHtml() {
       <img class="step-art" src="/art/${t.aboard ? (next ? "swap" : "alight") : "board"}.webp" alt=""/>
       <p class="do">${t.aboard ? "יורדים ב" : "עולים ב"}</p>
       <h2>${where(leg, stop)}</h2>
+      ${stopNo(stop)}
       <p class="step-time"><b>${clock(time)}</b><span>${untilText(t, time)}<small>לפי הלוח</small></span></p>
       <div class="step-line">${lineChip(leg)}<span>${t.aboard ? `${rides === 1 ? "תחנה אחת" : `${rides} תחנות`} מהעלייה` : leg.headsign ? `לכיוון ${esc(leg.headsign)}` : ""}</span>${platform(stop) ? `<b class="plat">${platform(stop)}</b>` : ""}</div>
       ${!t.aboard && walk >= 60 ? `<p class="hint">${icons.walk}${minutes(walk)} דק׳ הליכה עד התחנה</p>` : ""}
@@ -514,7 +518,7 @@ function activeHtml() {
     ${alertsHtml()}
     <button type="button" class="confirm ${t.aboard ? "yes" : "no"}" id="aboardBtn" aria-pressed="${t.aboard}">${t.aboard ? icons.check : ""}עליתי</button>
     ${t.aboard ? '<button type="button" class="primary" id="offBtn">ירדתי</button>' : ""}
-    ${next ? `<p class="next">אחר כך: ${lineChip(next)} ב־${clock(next.depart)} מ${where(next, next.stops[0])}</p>` : ""}
+    ${next ? `<p class="next">אחר כך: ${lineChip(next)} ב־${clock(next.depart)} מ${where(next, next.stops[0])} ${stopNo(next.stops[0])}</p>` : ""}
     ${guestNote()}<p class="note">״עליתי״ ו״ירדתי״ מסומנים רק על ידך.</p>
     ${liveRail(t)}
     ${shareLink(t)}
@@ -631,9 +635,9 @@ function liveRows(t) {
     const next = t.legs[i + 1];
     leg.stops.forEach((s, n) => {
       const last = n === leg.stops.length - 1;
-      if (!n) rows.push(stop(leg.kind, i, s, i ? "change" : "board", where(leg, s), [lineChip(leg), platform(s)].filter(Boolean).join(" ")));
+      if (!n) rows.push(stop(leg.kind, i, s, i ? "change" : "board", where(leg, s), [lineChip(leg), platform(s), stopNo(s)].filter(Boolean).join(" ")));
       else if (!last) rows.push(stop(leg.kind, i, s, "pass", esc(s.name)));
-      else rows.push(stop(next || t.walkOut >= 60 ? "walk" : "", i, s, next ? "change" : "alight", where(leg, s), next ? "מחליפים" : "יורדים כאן"));
+      else rows.push(stop(next || t.walkOut >= 60 ? "walk" : "", i, s, next ? "change" : "alight", where(leg, s), (next ? "מחליפים" : "יורדים כאן") + stopNo(s)));
     });
   });
   if (t.walkOut >= 60) rows.push({ node: "end", at: t.arrive, leg: t.legs.length, time: clock(t.arrive), title: esc(t.to.label), to: "" });

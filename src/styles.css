@@ -203,6 +203,7 @@ details time{color:var(--soft)}
 .plat{margin-inline-start:auto;padding:4px 12px;border-radius:7px;background:var(--change);color:#0A122B}
 .hint{display:flex;align-items:center;gap:6px;color:var(--soft)}
 .hint svg{width:19px;height:19px}
+.stop-no{display:inline-block;width:max-content;margin-top:3px;margin-inline-end:6px;padding:1px 9px;border:1.5px solid var(--edge);border-radius:7px;font-size:.88rem;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 .confirm{display:flex;align-items:center;justify-content:center;gap:10px;min-height:66px;border-radius:16px;font-size:1.3rem;font-weight:700;border:3px solid}
 .confirm.no{border-color:var(--stop);color:var(--stop);background:var(--card)}
 .confirm.yes{border-color:var(--go);background:var(--go);color:var(--on-go)}

@@ -56,3 +56,12 @@ test("Safed to a street in Tel Aviv: bus, train, bus as one unbroken route", () 
   assert.ok(kinds.includes("train"));
   assert.equal(kinds.at(-1), "bus");
 });
+
+test("every stop in a real route carries the number on its sign", () => {
+  assert.ok(net.stops.every(([, , , code]) => /^\d+$/.test(code)));
+});
+
+test("the route carries stop numbers", () => {
+  const { trips } = route({ from: id("עכו", "train"), to: id("השלום", "train"), date, time: "08:00", mode: "train" }, net);
+  assert.ok(trips[0].legs.every((l) => l.stops.every((s) => /^\d+$/.test(s.code))));
+});

@@ -72,6 +72,7 @@ Open: owner saw THIS ACTION IS INVALID in an email sign-in link. Firebase key an
 - `npm run dev` through preview_start "redesign" (`D:\programs\TrafficsRun\.claude\launch.json`, serves `redesign-wt`, port 5180). Tests: `node --test` (35 pass).
 - Deploys are manual (no Git link): Vercel connector `create_deployment`, teamId `team_DC5BuZCdpkj0DrZtGzGjJHQK`, skipAutoDetectionConfirmation "1", body `{"name":"traffics-run-redesign","project":"traffics-run-redesign","target":"production","gitSource":{"type":"github","org":"natan141312","repo":"traffics-run","ref":"redesign"}}`. Live: name/project `traffics-run`, ref `main`.
 - Verify deployed files against git with curl + cmp; `node ../gtfs/live.mjs` tests the preview API, `../gtfs/prod.mjs` the live one.
+- Stop numbers (GTFS stop_code, 4th field of `net.stops`): after any merge of data from `main`, rebuild with this branch's `python tools/build_data.py ../gtfs/feed.zip data/net.bin.gz`, or the numbers disappear (the scheduled refresh on `main` uses the old builder until `redesign` is merged).
 - Scheduled task `traffic-run-schedules-refresh` (Sun/Wed 10:30) commits data to `main` and deploys: merge `origin/main` into `redesign` before new work.
 
 ## Context rule (owner's request)

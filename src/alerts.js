@@ -9,7 +9,7 @@ const hhmm = (sec) => {
   return `${String(Math.floor(s / 3600)).padStart(2, "0")}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}`;
 };
 const lineName = (leg) => (leg.kind === "train" ? "רכבת" : leg.line ? `קו ${leg.line}` : "הקו");
-const place = (leg, stop) => `${leg.kind === "train" ? `תחנת הרכבת ${stop.name}` : stop.name}${stop.platform ? `, רציף ${stop.platform}` : ""}`;
+const place = (leg, stop) => `${leg.kind === "train" ? `תחנת הרכבת ${stop.name}` : stop.name}${stop.platform ? `, רציף ${stop.platform}` : ""}${stop.code ? `, תחנה ${stop.code}` : ""}`;
 const inMinutes = (at, now) => {
   const m = Math.floor(at / 60) - Math.floor(now / 60); // whole clock minutes, like the card
   return m > 1 ? `בעוד ${m} דק׳` : m === 1 ? "בעוד דקה" : "עכשיו";
