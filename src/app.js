@@ -267,8 +267,10 @@ async function runSearch() {
   const mine = ++searchTicket;
   S.result = { loading: true };
   go("results", { replace: S.view === "results" });
+  // The walking screen stays long enough to be seen, unless the fast mode was chosen.
+  const seen = new Promise((done) => setTimeout(done, S.display === "quick" ? 0 : 1800));
   try {
-    const data = await api("plan", { from: endBody(S.from), to: endBody(S.to), mode: S.mode, ...S.when });
+    const [data] = await Promise.all([api("plan", { from: endBody(S.from), to: endBody(S.to), mode: S.mode, ...S.when }), seen]);
     if (mine !== searchTicket) return;
     S.result = data;
     if (S.from.id && S.to.id) {
@@ -808,7 +810,7 @@ function bindPicker() {
   }));
   $("#badge")?.addEventListener("change", (e) => { S.badge = e.target.checked; store.set("tr:badge", S.badge); redraw(); });
 }
-const loader = () => `<div class="loader" role="status"><div class="road">${walker(CHARACTERS[S.avatar] ? S.avatar : "kid")}<i></i><i></i><i></i></div><p>מחשב מסלולים…</p></div>`;
+const loader = () => `<div class="loader" role="status"><div class="road">${walker(CHARACTERS[S.avatar] && S.avatar !== "kid" ? S.avatar : "kid-clear")}<i></i><i></i><i></i></div><p>מחשב מסלולים…</p></div>`;
 
 // How the screens look. Only the choice is kept, nothing about who is looking.
 const DISPLAYS = { regular: ["רגיל", "כמו עכשיו"], big: ["כתב גדול", "אותיות וכפתורים גדולים"], explain: ["עם הסברים", "משפט קצר בכל שלב"], quick: ["מהיר", "רק מה שצריך, בלי אנימציות"] };

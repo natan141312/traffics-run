@@ -24,12 +24,17 @@
 <link rel="stylesheet" href="./styles.css"/>
 </head>
 <body>
+<div class="splash" aria-hidden="true">
+  <img class="day-only" src="/art/logo.png" width="260" alt=""/><img class="night-only" src="/art/logo-night.png" width="260" alt=""/>
+  <div class="road"><span class="walker"></span><i></i><i></i><i></i></div>
+  <p>יוצאים לדרך…</p>
+</div>
 <header class="top">
   <button class="brand" id="homeBtn" type="button" aria-label="Traffic Run, למסך החיפוש"><img class="day-only" src="/art/logo.png" width="180" alt=""/><img class="night-only" src="/art/logo-night.png" width="180" alt=""/></button>
   <button class="account-btn" id="accountBtn" type="button"></button>
 </header>
 <div id="alert" class="alert" role="alert" hidden><div><b></b><p></p></div><span class="alert-actions"><button type="button">הבנתי</button><a target="_blank" rel="noopener">וואטסאפ</a></span></div>
-<main id="view" tabindex="-1"><div class="loader"><div class="road"><span class="walker" style="background-image:url(/art/walk/kid.webp)"></span><i></i><i></i><i></i></div></div></main>
+<main id="view" tabindex="-1"></main>
 <footer class="crafted-footer">
   <span class="crafted-line" aria-hidden="true"></span>
   <a class="crafted-link" href="https://malka-systems.vercel.app" target="_blank" rel="noopener noreferrer" aria-label="Crafted by Malka Systems — מלכה מערכות, לאתר Malka Systems">
