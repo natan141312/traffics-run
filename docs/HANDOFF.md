@@ -57,6 +57,8 @@ Owner: Nachman Malka. Reply in Hebrew, short, direct, truth over compliments. Th
 5. Short contextual guidance grounded in real route data (e.g. why this route). No invented safety claims.
 Simple original art that can be swapped later.
 
+First step, before the list above. Owner (23.12): "ג'מני מעלה לך עכשיו את התמונות, לא יודע מה יצא שם, תראה אם זה טוב לנו, אם כן, תשלב. אני אגיד לך אחרי זה אם משהו לא טוב." Drive folder 10A42ceY_LhsMtp_5B75wN6ciCk38K0CC ("Gemini"): TrafficRun-characters-12.jpg, -animation-humans-3frames.jpg, -animation-animals-3frames.jpg, -loading-screen.jpg, -icons-8set.jpg (more may arrive). Judge critically; cut out and optimize the good ones, skip weak ones and say why. End with screenshots and a short Hebrew report.
+
 ## Rules
 - Work on `redesign`, deploy the preview only. Merge to `main` or deploy production only after the owner approves that change.
 - Keep the labels מוביט / רכבת / הייבריד / נסיעה פעילה and the "Crafted by Malka Systems" footer. Route colours: green board, yellow change, blue get off. "עליתי" red unmarked, green marked.
