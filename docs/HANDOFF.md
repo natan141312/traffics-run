@@ -52,7 +52,7 @@ Owner: Nachman Malka. Reply in Hebrew, short, direct, truth over compliments. Th
 ## Gemini images and "alive and personal" (23.12) — on redesign, preview only, waiting for the owner
 - Used: the two 3-frame sheets (12 characters, `src/art/walk/*.webp`, 3 frames in a strip) and three door icons (swap/board/alight) on the step card.
 - Not used: characters-12 (same figures), loading-screen (flat raster on white, another character, no night version; rebuilt in CSS), bus/train/tram/walk/user icons (the app already has 3D art; walk and user are weak).
-- Done: route line with dots, character (or photo) marker that walks and hops, loading animation, display modes (`tr:display`, choice only), "למה המסלול הזה" (`src/why.js`, tested, timetable numbers only). Checked at 375px, day and night, no console errors.
+- Done: route line with dots, character (or photo) marker that walks and hops, loading animation, display modes (`tr:display`, choice only), "למה המסלול הזה" (`src/why.js`, tested, timetable numbers only). Checked at 375px in the local server: first-run choice, search loading, route, picker, demo walk, board/swap/alight cards, quick and large-text modes; day and night were not both seen on every screen. No console errors.
 - Not checked: real phone, photo badge with a signed-in account. No newer route image than TrafficRun-route.png: ask the owner if another was meant.
 
 ## Rules

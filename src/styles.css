@@ -459,7 +459,7 @@ a.ghost-btn{text-decoration:none;color:inherit}
 .road i{position:absolute;z-index:1;bottom:8px;width:10px;height:10px;border-radius:50%;background:var(--board);inset-inline-start:12%}
 .road i:nth-of-type(2){inset-inline-start:48%;background:var(--change)}
 .road i:nth-of-type(3){inset-inline-start:84%;background:var(--alight)}
-.road .walker{position:absolute;z-index:2;bottom:14px;width:76px;mix-blend-mode:normal;animation:walk .9s step-end infinite,travel 2.4s linear infinite}
+.road .walker{scale:-1 1;position:absolute;z-index:2;bottom:14px;width:76px;mix-blend-mode:normal;animation:walk .9s step-end infinite,travel 2.4s linear infinite}
 @keyframes travel{from{right:0}to{right:calc(100% - 76px)}}
 .picker{background:var(--card);border-radius:16px;border:1.5px solid var(--rule);padding:4px 14px}
 .picker summary{min-height:44px;display:list-item;align-content:center;font-weight:700;cursor:pointer}
@@ -488,8 +488,10 @@ html[data-display=big]{font-size:118%}
 /* route line: a thick rounded track with dots along it, ringed stops */
 .rail .link>i,.rail .to::after{width:16px}
 .rail .to::after{inset-inline-start:5px}
-.rail .link:not(.walk)>i,.rail .to:not(.walk)::after{background:radial-gradient(circle,#fff 2.5px,transparent 3px) center top/16px 14px repeat-y var(--ln);border-radius:8px}
+.rail .link:not(.walk)>i,.rail .to:not(.walk)::after{background:radial-gradient(circle,#fff 2.5px,transparent 3px) center top/16px 14px repeat-y var(--ln);border-radius:0}
 .rail .node>i{border-width:5px;box-shadow:0 0 0 3px var(--card),0 2px 8px rgba(10,18,43,.3)}
 .live-rail .rail .to::after{inset-inline-start:16px}
 @media (prefers-reduced-motion:reduce){.walker{animation:none!important}}
 [data-display=big] .tabs button{font-size:.72rem;line-height:1.15}
+.live-rail .rail li.pass>i{box-shadow:none}
+.live-rail .rail li.node:not(:last-child)::after{bottom:-2px}

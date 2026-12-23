@@ -92,7 +92,7 @@ async function api(path, body) {
 // The screen slides in from the side it comes from. Browsers without view transitions just switch.
 function show(back) {
   const draw = () => { render(); window.scrollTo(0, 0); view.focus({ preventScroll: true }); };
-  if (!document.startViewTransition || document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches) return draw();
+  if (!document.startViewTransition || S.display === "quick" || document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches) return draw();
   document.documentElement.dataset.nav = back ? "back" : "forward";
   const change = document.startViewTransition(draw);
   for (const p of [change.ready, change.updateCallbackDone, change.finished]) p.catch(() => {}); // a skipped animation is fine
@@ -633,7 +633,7 @@ function liveRows(t) {
 }
 const liveRail = (t) => `<h2>איפה אני במסלול</h2><p class="source" id="source"></p><p class="next-stop" id="nextStop"></p>
   ${t.aboard && t.legs[t.leg] ? `<button type="button" class="ghost-btn" id="gpsBtn" aria-pressed="${gps.watch !== null}">${icons.here}${gps.watch !== null ? "הפסקת השימוש במיקום" : "הזזה לפי המיקום שלי"}</button>` : ""}
-  <button type="button" class="ghost-btn" id="demoBtn">${demo ? "עצירת ההדגמה" : "הדגמה: כך הלוגו נע"}</button>
+  <button type="button" class="ghost-btn" id="demoBtn">${demo ? "עצירת ההדגמה" : "הדגמה: כך זה נע במסלול"}</button>
   <div class="live-rail"><ol class="rail">${liveRows(t).map((r) => `<li class="node ${r.node} ${r.to ? `to ${r.to}` : ""}" data-at="${r.at}" data-leg="${r.leg}"><i aria-hidden="true"></i><time>${r.time}</time><div><b>${r.title}</b>${r.text ? `<span>${r.text}</span>` : ""}</div></li>`).join("")}</ol>
   <span class="trail" id="trail" aria-hidden="true"></span><span class="veh" id="veh" aria-hidden="true">${markerHtml()}</span></div>
   ${pickerHtml()}
