@@ -24,13 +24,36 @@ export function toPlaces(features = [], limit = 6) {
   return out;
 }
 
+// Photon ignores words it cannot place (a town after a street), so results that carry more of the typed words go first.
+const words = (q) => q.replace(/["'׳״]/g, "").split(/[\s,]+/).filter((w) => w && !/^\d+$/.test(w));
+export function rank(places, q) {
+  const wanted = words(q);
+  const score = (p) => wanted.filter((w) => `${p.name} ${p.detail}`.replace(/["'׳״]/g, "").includes(w)).length;
+  return places.map((p) => [p, score(p)]).sort((a, b) => b[1] - a[1]).map(([p, n]) => ({ p, all: n === wanted.length }));
+}
+
+async function ask(q, fetcher) {
+  const url = `https://photon.komoot.io/api/?limit=15&bbox=${ISRAEL}&q=${encodeURIComponent(q)}`;
+  const options = () => ({ headers: { "User-Agent": "traffic-run-geocode/1.0" }, signal: AbortSignal.timeout(3000) });
+  let res = await fetcher(url, options());
+  // The free service answers 503 when asked too quickly: one more try shortly after.
+  if (res.status === 503 || res.status === 429) {
+    await new Promise((done) => setTimeout(done, 700));
+    res = await fetcher(url, options());
+  }
+  if (!res.ok) throw new Error(`geocoder ${res.status}`);
+  return toPlaces((await res.json()).features, 15);
+}
+
 export async function geocode(q, fetcher = fetch) {
   if (cache.has(q)) return cache.get(q);
-  const res = await fetcher(`https://photon.komoot.io/api/?limit=12&bbox=${ISRAEL}&q=${encodeURIComponent(q)}`, {
-    headers: { "User-Agent": "traffic-run-geocode/1.0" }, signal: AbortSignal.timeout(3000),
-  });
-  if (!res.ok) throw new Error(`geocoder ${res.status}`);
-  const places = toPlaces((await res.json()).features);
+  let found = rank(await ask(q, fetcher), q);
+  // A house number the map does not have hides the street: look again without it.
+  if (/\d/.test(q) && !found.some((r) => r.all)) {
+    const extra = await ask(words(q).join(" "), fetcher).catch(() => []);
+    found = [...rank(extra, q).filter((r) => r.all), ...found];
+  }
+  const places = found.map((r) => r.p).slice(0, 6);
   if (cache.size >= 500) cache.delete(cache.keys().next().value);
   cache.set(q, places);
   return places;

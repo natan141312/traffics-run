@@ -19,3 +19,10 @@ test("coordinates outside Israel are refused", () => {
   assert.throws(() => stops({ near: { lat: 90, lon: 34 } }, {}), BadRequest);
   assert.throws(() => route({ from: { lat: 90, lon: 34 }, to: { lat: 32, lon: 34.8 }, date: "2026-12-23", time: "08:00" }, { places: new Map(), days: 30, start: "2026-12-20" }), Error);
 });
+
+test("the town typed after a street ranks first, and a busy service is asked again", async () => {
+  let calls = 0;
+  const fetcher = async () => (++calls === 1 ? { ok: false, status: 503 } : { ok: true, json: async () => ({ features: [f("הרצל", { city: "חדרה" }), f("הרצל", { city: "חיפה" })] }) });
+  assert.equal((await geocode("הרצל חיפה", fetcher))[0].detail, "חיפה");
+  assert.equal(calls, 2);
+});
