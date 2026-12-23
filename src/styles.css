@@ -443,3 +443,52 @@ a.ghost-btn{text-decoration:none;color:inherit}
 .perks li{background:var(--card);border-radius:14px;padding:10px 14px}
 .perks li>svg{--tile:#E3EBFB;background:var(--tile);box-shadow:none;color:var(--action);--ic:var(--action);--paper-ic:var(--tile)}
 [data-theme=night] .perks li>svg{--tile:#22336B;color:#fff;--ic:#fff}
+
+/* ===== Traveller, loading, route line, display modes (owner, 23.12) ===== */
+.walker{display:block;width:100%;aspect-ratio:1;background:#fff 0 0/300% 100% no-repeat;border-radius:50%}
+@keyframes walk{0%,50%{background-position:0 0}25%{background-position:50% 0}75%{background-position:100% 0}}
+@keyframes hop{50%{transform:translateY(-4px)}}
+.veh.moving .walker{animation:walk .9s step-end infinite,hop .45s ease-in-out infinite}
+.live-rail .veh{width:56px;height:56px;margin-top:-28px;inset-inline-start:12px;padding:2px}
+.veh img{border-radius:50%;object-fit:cover}
+.veh .badge{position:absolute;inset-inline-end:-8px;bottom:-6px;width:26px;height:26px;border-radius:50%;border:2px solid #fff;overflow:hidden}
+.veh .badge img{width:100%;height:100%}
+.loader{display:grid;justify-items:center;gap:12px;padding:40px 16px;font-weight:600;color:var(--soft)}
+.road{position:relative;width:min(280px,80vw);height:100px}
+.road::after{content:"";position:absolute;inset-inline:0;bottom:6px;height:14px;border-radius:7px;background:linear-gradient(to left,var(--bus),var(--train))}
+.road i{position:absolute;z-index:1;bottom:8px;width:10px;height:10px;border-radius:50%;background:var(--board);inset-inline-start:12%}
+.road i:nth-of-type(2){inset-inline-start:48%;background:var(--change)}
+.road i:nth-of-type(3){inset-inline-start:84%;background:var(--alight)}
+.road .walker{position:absolute;z-index:2;bottom:14px;width:76px;mix-blend-mode:normal;animation:walk .9s step-end infinite,travel 2.4s linear infinite}
+@keyframes travel{from{right:0}to{right:calc(100% - 76px)}}
+.picker{background:var(--card);border-radius:16px;border:1.5px solid var(--rule);padding:4px 14px}
+.picker summary{min-height:44px;display:list-item;align-content:center;font-weight:700;cursor:pointer}
+.picker-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px;padding-block:8px}
+.picker-grid button{display:grid;justify-items:center;gap:4px;padding:8px 4px;border-radius:14px;border:2px solid transparent;font-size:.85rem}
+.picker-grid button[aria-pressed=true]{border-color:var(--brand);background:var(--hover)}
+.picker-grid .walker,.picker-grid img{width:56px;height:56px;border-radius:50%;background-color:#fff;object-fit:contain}
+.badge-choice{display:flex;align-items:center;gap:8px;min-height:44px}
+.step{position:relative}
+.step-art{position:absolute;top:14px;inset-inline-end:14px;width:60px;height:60px;border-radius:16px;background:#fff}
+.step .do,.step h2{padding-inline-end:68px}
+.why{background:var(--card);border-radius:16px;border:1.5px solid var(--rule);padding:12px 16px}
+.why h2{margin-bottom:4px}
+.why .more-why{display:none}
+[data-display=explain] .why .more-why{display:list-item;list-style:none}
+.explain{display:none}
+[data-display=explain] .explain{display:block;padding:10px 14px;border-radius:12px;background:var(--hover);font-weight:500}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.modes button{display:grid;gap:2px;align-content:center;min-height:64px;padding:8px 10px;border-radius:14px;border:1.5px solid var(--edge);background:var(--card);text-align:center}
+.modes button span{font-size:.8rem;color:var(--soft)}
+.modes button[aria-pressed=true]{border-color:var(--action);border-width:2.5px}
+.first-run{display:grid;gap:8px}
+html[data-display=big]{font-size:118%}
+[data-display=quick] :is(.legend,.why,.op){display:none}
+[data-display=quick] *{animation:none!important;transition:none!important}
+/* route line: a thick rounded track with dots along it, ringed stops */
+.rail .link>i,.rail .to::after{width:16px}
+.rail .to::after{inset-inline-start:5px}
+.rail .link:not(.walk)>i,.rail .to:not(.walk)::after{background:radial-gradient(circle,#fff 2.5px,transparent 3px) center top/16px 14px repeat-y var(--ln);border-radius:8px}
+.rail .node>i{border-width:5px;box-shadow:0 0 0 3px var(--card),0 2px 8px rgba(10,18,43,.3)}
+.live-rail .rail .to::after{inset-inline-start:16px}
+@media (prefers-reduced-motion:reduce){.walker{animation:none!important}}

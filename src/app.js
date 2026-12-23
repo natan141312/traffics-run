@@ -2,6 +2,7 @@ import { art, emptyArt, icons } from "./icons.js";
 import { locate } from "./gps.js";
 import * as account from "./account.js";
 import { dueAlert, shareText } from "./alerts.js";
+import { reasons } from "./why.js";
 
 const MODES = {
   moovit: { label: "מוביט", icon: "bus", what: "אוטובוסים", none: "לא נמצא מסלול באוטובוס בלבד." },
@@ -46,6 +47,7 @@ const S = {
   view: "home", mode: "hybrid", from: null, to: null, when: null, result: null, trip: null,
   user: null, account: "loading", authMode: "login", routes: [],
   active: store.get("tr:active", null), recent: store.get("tr:recent", []), alerts: store.get("tr:alerts", false),
+  avatar: store.get("tr:avatar", "logo"), badge: store.get("tr:badge", false), display: store.get("tr:display", null),
 };
 
 /* ---------- small helpers ---------- */
@@ -138,6 +140,8 @@ function homeHtml() {
     </form>
   </section>
   <div class="page">
+    ${S.display ? "" : `<section class="first-run"><h2>איך נוח לך לראות?</h2>${displayButtons()}<p class="note">אפשר לשנות בכל רגע בפרופיל.</p></section>`}
+    ${explain("כותבים מאיפה ולאן, ולוחצים ״חיפוש מסלול״. אפשר לבחור תחנה מהרשימה שנפתחת.")}
     ${!installed() || !S.alerts ? alertsHtml() : ""}
     ${guestNote()}
     ${saved ? `<section><h2>המסלולים שלי</h2><ul class="links">${saved}</ul></section>` : ""}
@@ -159,6 +163,7 @@ function homeHtml() {
 const whenText = () => (S.when ? `${dayName(S.when.date)} ${S.when.time}` : "יוצאים עכשיו");
 
 function bindHome() {
+  bindDisplay();
   $("#alertsBtn")?.addEventListener("click", enableAlerts);
   bindField("from");
   bindField("to");
@@ -317,7 +322,7 @@ function resultsHtml() {
     <section class="bar"><button type="button" class="icon-btn" data-back aria-label="חזרה לחיפוש">${icons.back}</button>
       <div><h1>${esc(S.to?.label)}</h1><p>מ־${esc(S.from?.label)}</p></div></section>`;
   const state = (title, text, action = "") => `${head}<div class="page"><div class="state">${emptyArt()}<h2>${title}</h2><p>${text}</p>${action}</div></div>`;
-  if (r.loading) return `${head}<div class="page" aria-busy="true"><p class="sr">מחשב מסלולים</p>${'<div class="result ghost"></div>'.repeat(3)}</div>`;
+  if (r.loading) return `${head}<div class="page" aria-busy="true">${loader()}${'<div class="result ghost"></div>'.repeat(3)}</div>`;
   if (r.failed) return state("החיפוש לא הושלם", "לא הצלחנו להגיע לשרת. בדוק את החיבור ונסה שוב.", '<button type="button" class="primary" id="retryBtn">חיפוש מחדש</button>');
   if (r.outOfRange) return state("התאריך מחוץ ללוח", "יש לנו לוחות זמנים לשבועיים הקרובים בלבד. בחר תאריך קרוב יותר.");
   if (!r.trips?.length) {
@@ -354,6 +359,8 @@ function hybridHtml(r, head) {
   return `${head}<div class="page">
     <p class="plan-tag">${icons.clock}${dayName(r.date, t.depart)}, לפי הלוח</p>
     ${summary(t)}
+    ${whyHtml(t)}
+    ${explain("״התחלת נסיעה״ פותחת את המסך שמלווה אותך בדרך. לחיצה על יציאה אחרת למטה מציגה אותה.")}
     ${noTrain ? '<p class="info">אין רכבת מתאימה בשעה הזאת, אז כל הדרך באוטובוס.</p>' : ""}
     ${railHtml(tripRows(t))}
     ${tripActions(t)}
@@ -421,6 +428,8 @@ function tripHtml() {
       <h1>פרטי נסיעה</h1><span class="tag-plan">לוח זמנים מתוכנן</span></section>
     <p class="note">${esc(t.to.label)}, ${dayName(t.date, t.depart)}, ${changes(t.transfers)}</p>
     ${summary(t)}
+    ${S.result?.trips?.length ? whyHtml(t) : ""}
+    ${explain("״התחלת נסיעה״ פותחת את המסך שמלווה אותך בדרך.")}
     ${railHtml(tripRows(t))}
     ${tripActions(t)}</div>`;
 }
@@ -485,6 +494,7 @@ function activeHtml() {
   const rides = leg.stops.length - 1;
   return `${head}<div class="page">
     <section class="step ${t.aboard ? (next ? "change" : "alight") : "board"}">
+      <img class="step-art" src="/art/${t.aboard ? (next ? "swap" : "alight") : "board"}.webp" alt=""/>
       <p class="do">${t.aboard ? "יורדים ב" : "עולים ב"}</p>
       <h2>${where(leg, stop)}</h2>
       <p class="step-time"><b>${clock(time)}</b><span>${untilText(t, time)}<small>לפי הלוח</small></span></p>
@@ -492,6 +502,7 @@ function activeHtml() {
       ${!t.aboard && walk >= 60 ? `<p class="hint">${icons.walk}${minutes(walk)} דק׳ הליכה עד התחנה</p>` : ""}
       ${t.aboard && rides > 1 ? `<p class="hint">התחנה שלפני: ${esc(leg.stops.at(-2).name)}</p>` : ""}
     </section>
+    ${explain(t.aboard ? "כשירדת, לוחצים ״ירדתי״ ועוברים לצעד הבא." : "כשעלית, לוחצים ״עליתי״. המסך מראה רק את הצעד הבא.")}
     ${alertsHtml()}
     <button type="button" class="confirm ${t.aboard ? "yes" : "no"}" id="aboardBtn" aria-pressed="${t.aboard}">${t.aboard ? icons.check : ""}עליתי</button>
     ${t.aboard ? '<button type="button" class="primary" id="offBtn">ירדתי</button>' : ""}
@@ -624,7 +635,8 @@ const liveRail = (t) => `<h2>איפה אני במסלול</h2><p class="source" 
   ${t.aboard && t.legs[t.leg] ? `<button type="button" class="ghost-btn" id="gpsBtn" aria-pressed="${gps.watch !== null}">${icons.here}${gps.watch !== null ? "הפסקת השימוש במיקום" : "הזזה לפי המיקום שלי"}</button>` : ""}
   <button type="button" class="ghost-btn" id="demoBtn">${demo ? "עצירת ההדגמה" : "הדגמה: כך הלוגו נע"}</button>
   <div class="live-rail"><ol class="rail">${liveRows(t).map((r) => `<li class="node ${r.node} ${r.to ? `to ${r.to}` : ""}" data-at="${r.at}" data-leg="${r.leg}"><i aria-hidden="true"></i><time>${r.time}</time><div><b>${r.title}</b>${r.text ? `<span>${r.text}</span>` : ""}</div></li>`).join("")}</ol>
-  <span class="trail" id="trail" aria-hidden="true"></span><span class="veh" id="veh" aria-hidden="true"><img src="/art/mark.png" alt=""/></span></div>
+  <span class="trail" id="trail" aria-hidden="true"></span><span class="veh" id="veh" aria-hidden="true">${markerHtml()}</span></div>
+  ${pickerHtml()}
   <p class="note">המיקום נקרא רק אחרי לחיצה על הכפתור, ונשאר בטלפון. אין כאן מעקב אחרי האוטובוס או הרכבת עצמם.</p>`;
 
 // A fast run through the whole trip, to see the logo travel. Always labelled, never mixed with real position.
@@ -741,6 +753,7 @@ function moveVehicle() {
 const write = (sel, text) => { const el = $(sel); if (el.textContent !== text) el.textContent = text; };
 
 function bindActive() {
+  bindPicker();
   if (demo) runDemo(); else moveVehicle();
   $("#demoBtn")?.addEventListener("click", () => {
     demo = demo ? null : { from: performance.now() };
@@ -763,6 +776,55 @@ function bindActive() {
     go("home");
   });
 }
+
+/* ---------- traveller and display ---------- */
+const CHARACTERS = { kid: "ילד", teen: "נער", soldier: "חייל", worker: "בדרך לעבודה", woman: "אישה", senior: "סבא", fox: "שועל", dog: "כלב", cat: "חתול", rabbit: "ארנב", hedgehog: "קיפוד", penguin: "פינגווין" };
+const walker = (id) => `<span class="walker" style="background-image:url(/art/walk/${id}.webp)"></span>`;
+const myPhoto = () => (signedIn() ? photo() : "");
+function markerHtml() {
+  const face = myPhoto() ? `<img src="${esc(myPhoto())}" alt="" referrerpolicy="no-referrer"/>` : "";
+  if (S.avatar === "photo" && face) return face;
+  if (!CHARACTERS[S.avatar]) return '<img src="/art/mark.png" alt=""/>';
+  return walker(S.avatar) + (S.badge && face ? `<span class="badge">${face}</span>` : "");
+}
+function pickerHtml() {
+  const option = (id, label, art) => `<button type="button" data-avatar="${id}" aria-pressed="${S.avatar === id}">${art}<span>${label}</span></button>`;
+  return `<details class="picker"><summary>הדמות שלי במסלול</summary><div class="picker-grid">
+    ${option("logo", "הלוגו", '<img src="/art/mark.png" alt=""/>')}
+    ${myPhoto() ? option("photo", "התמונה שלי", `<img src="${esc(myPhoto())}" alt="" referrerpolicy="no-referrer"/>`) : ""}
+    ${Object.entries(CHARACTERS).map(([id, label]) => option(id, label, walker(id))).join("")}</div>
+    ${myPhoto() ? `<label class="badge-choice"><input type="checkbox" id="badge" ${S.badge ? "checked" : ""}/> להוסיף את התמונה שלי ליד הדמות</label>` : ""}
+    <p class="note">הבחירה היא רק ציור על המסך.</p></details>`;
+}
+function bindPicker() {
+  const redraw = () => { render(); const d = view.querySelector(".picker"); if (d) d.open = true; };
+  view.querySelectorAll("[data-avatar]").forEach((b) => b.addEventListener("click", () => {
+    S.avatar = b.dataset.avatar;
+    store.set("tr:avatar", S.avatar);
+    redraw();
+    view.querySelector(`[data-avatar="${S.avatar}"]`)?.focus({ preventScroll: true });
+  }));
+  $("#badge")?.addEventListener("change", (e) => { S.badge = e.target.checked; store.set("tr:badge", S.badge); redraw(); });
+}
+const loader = () => `<div class="loader" role="status"><div class="road">${walker(CHARACTERS[S.avatar] ? S.avatar : "teen")}<i></i><i></i><i></i></div><p>מחשב מסלולים…</p></div>`;
+
+// How the screens look. Only the choice is kept, nothing about who is looking.
+const DISPLAYS = { regular: ["רגיל", "כמו עכשיו"], big: ["כתב גדול", "אותיות וכפתורים גדולים"], explain: ["עם הסברים", "משפט קצר בכל שלב"], quick: ["מהיר", "רק מה שצריך, בלי אנימציות"] };
+const displayButtons = () => `<div class="modes" role="group" aria-label="מצב תצוגה">${Object.entries(DISPLAYS).map(([key, [label, what]]) =>
+  `<button type="button" data-display-choice="${key}" aria-pressed="${S.display === key}"><b>${label}</b><span>${what}</span></button>`).join("")}</div>`;
+const applyDisplay = () => { document.documentElement.dataset.display = S.display ?? "regular"; };
+function bindDisplay() {
+  view.querySelectorAll("[data-display-choice]").forEach((b) => b.addEventListener("click", () => {
+    S.display = b.dataset.displayChoice;
+    store.set("tr:display", S.display);
+    applyDisplay();
+    render();
+    view.querySelector(`[data-display-choice="${S.display}"]`)?.focus({ preventScroll: true });
+  }));
+}
+const explain = (text) => `<p class="explain">${text}</p>`;
+const whyHtml = (t) => `<section class="why"><h2>למה המסלול הזה</h2><ul>${reasons(t, S.result?.trips?.length ? S.result.trips : [t])
+  .map((line, i) => `<li${i ? ' class="more-why"' : ""}>${esc(line)}</li>`).join("")}</ul></section>`;
 
 /* ---------- account ---------- */
 function accountHtml() {
@@ -820,7 +882,10 @@ const perks = () => `<ul class="perks"><li>${icons.save}מסלולים שמור�
 const THEMES = [["auto", "לפי השמש"], ["day", "יום"], ["night", "לילה"]];
 function settingsHtml() {
   const theme = store.get("tr:theme", "auto");
-  return `<h2>התראות</h2>
+  return `<h2>איך נוח לך לראות</h2>
+    ${displayButtons()}
+    ${pickerHtml()}
+    <h2>התראות</h2>
     ${alertsHtml()}
     ${S.alerts ? '<button type="button" class="ghost-btn" id="alertsOff">כיבוי ההתראות</button>' : ""}
     <h2>תצוגה</h2>
@@ -829,6 +894,8 @@ function settingsHtml() {
 
 function bindAccount() {
   bindBack();
+  bindDisplay();
+  bindPicker();
   const say = (text) => { const el = $("#accountMessage"); if (el) el.textContent = text; };
   const act = (sel, run) => $(sel)?.addEventListener("click", async (e) => {
     const button = e.currentTarget;
@@ -949,6 +1016,7 @@ const fromEmail = params.get("from") === "email";
 if (mailCode) S.view = "account";
 else if (fromEmail) { S.view = "account"; toast("חזרת מהמייל. אם אימתת, אפשר להתחבר."); }
 else if (S.active) S.view = "active";
+applyDisplay();
 history.replaceState({ view: S.view }, "", location.pathname);
 render();
 
@@ -963,6 +1031,9 @@ account.start({
     store.set("tr:active", S.active);
     store.set("tr:recent", S.recent);
     store.set("tr:alerts", S.alerts);
+    store.set("tr:avatar", S.avatar);
+    store.set("tr:badge", S.badge);
+    if (S.display) store.set("tr:display", S.display);
     store.set("tr:theme", store.get("tr:theme", "auto"));
     if (entered && S.view === "account") {
       toast(S.afterSignIn ? "נכנסת. עכשיו אפשר ללחוץ ״שמירה״." : "נכנסת לחשבון.");
