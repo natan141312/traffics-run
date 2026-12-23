@@ -83,6 +83,13 @@ Full notes: `D:\programs\מנוע סדרות\traffic-run-compare-handoff.md`. On
 - No real-time claims, no Israel Railways API, the SIRI request is the owner's action.
 - SIRI (per https://www.gov.il/he/pages/real_time_information_siri, relayed by another session, not verified): includes Israel Railways (times only, no vehicle position), not the Jerusalem light rail. The request form requires a static IP, so calls must come from a server with a fixed IP, not regular Vercel functions. Do not buy or open a server without the owner's approval; the owner has the form ready to sign.
 
+## Before a public launch (23.12, relayed by another session; recorded, not to be run yet)
+1. Security review: authentication and authorization, Firebase rules, `/api/*`, input handling, secrets in code, security headers.
+2. Load and failure-recovery tests at 100 / 1,000 / 10,000 users, flooding and rate limiting.
+3. Fix, retest, and report what was fixed, what remains, measured capacity and the cost to scale (mark unmeasured numbers as estimates).
+- Limits: only against a local copy or a separate environment with external providers mocked. Never flood the live site or send load or attack traffic to Firebase, the Transport Ministry or any third party. Load on Vercel only after checking its terms. Live publish and any payment only with the owner's approval.
+
+
 ## Rules
 - Work on `redesign`, deploy the preview only. Merge to `main` or deploy production only after the owner approves that change.
 - Keep the labels מוביט / רכבת / הייבריד / נסיעה פעילה and the "Crafted by Malka Systems" footer. Route colours: green board, yellow change, blue get off. "עליתי" red unmarked, green marked.
