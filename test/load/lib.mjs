@@ -21,7 +21,7 @@ export function post(port, path, body, timeout = 15000) {
 }
 
 export async function start(root, port) {
-  const child = spawn(process.execPath, [fileURLToPath(new URL("server.mjs", import.meta.url)), root, String(port)], { stdio: ["ignore", "pipe", "ignore"] });
+  const child = spawn(process.execPath, [fileURLToPath(new URL("server.mjs", import.meta.url)), root, String(port)], { stdio: ["ignore", "pipe", "ignore"], env: { ...process.env, RATE_LIMIT: "off" } });
   await new Promise((ok, no) => { child.stdout.once("data", ok); child.once("exit", no); });
   return child;
 }
