@@ -92,7 +92,7 @@ function toast(text) {
 
 async function api(path, body) {
   const res = await fetch(`/api/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  if (!res.ok) throw new Error(`${path} ${res.status}`);
+  if (!res.ok) throw Object.assign(new Error(`${path} ${res.status}`), { status: res.status });
   return res.json();
 }
 
@@ -224,7 +224,7 @@ function bindField(key) {
     timer = setTimeout(async () => {
       let text;
       try { items = (await api("stops", { q, mode: S.mode })).places; text = S.mode === "train" ? "לא נמצאה תחנת רכבת בשם הזה" : "לא נמצאה תחנה בשם הזה"; }
-      catch { items = []; text = "אין חיבור לשרת. נסה שוב."; }
+      catch (error) { items = []; text = error.status === 429 ? "יותר מדי חיפושים ברצף. חכה דקה ונסה שוב." : "אין חיבור לשרת. נסה שוב."; }
       if (mine !== ticket) return;
       list.innerHTML = items.length
         ? items.map((p, i) => `<li id="${key}-${i}" role="option" aria-selected="false">${art(p.train ? "train" : "bus", 36)}<span><b>${esc(p.name)}</b><small>${esc(p.train ? "תחנת רכבת" : p.city)}</small></span></li>`).join("")
@@ -249,7 +249,10 @@ function useLocation() {
   if (!navigator.geolocation) return toast("הדפדפן לא תומך במיקום. בחר תחנה מהרשימה.");
   toast("מאתר את המיקום שלך…");
   navigator.geolocation.getCurrentPosition(
-    ({ coords }) => { S.from = { lat: coords.latitude, lon: coords.longitude, label: HERE }; toast(""); if (S.view === "home") render(); },
+    ({ coords }) => {
+      const { latitude: lat, longitude: lon } = coords; // the server takes points around Israel only
+      if (lat < 29 || lat > 34 || lon < 34 || lon > 36.5) return toast("המיקום שלך מחוץ לישראל. בחר תחנה מהרשימה.");
+      S.from = { lat: coords.latitude, lon: coords.longitude, label: HERE }; toast(""); if (S.view === "home") render(); },
     () => toast("אין גישה למיקום. אפשר לאשר בהגדרות הדפדפן או לבחור תחנה."),
     { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
   );
@@ -282,9 +285,9 @@ async function runSearch() {
       S.recent = [{ from: S.from, to: S.to }, ...S.recent.filter((r) => r.from.id !== S.from.id || r.to.id !== S.to.id)].slice(0, 5);
       store.set("tr:recent", S.recent);
     }
-  } catch {
+  } catch (error) {
     if (mine !== searchTicket) return;
-    S.result = { failed: true };
+    S.result = { failed: true, busy: error.status === 429 };
   }
   if (S.view === "results") render();
 }
@@ -332,7 +335,7 @@ function resultsHtml() {
       <div><h1>${esc(S.to?.label)}</h1><p>מ־${esc(S.from?.label)}</p></div></section>`;
   const state = (title, text, action = "") => `${head}<div class="page"><div class="state">${emptyArt()}<h2>${title}</h2><p>${text}</p>${action}</div></div>`;
   if (r.loading) return `${head}<div class="page" aria-busy="true">${loader()}${'<div class="result ghost"></div>'.repeat(3)}</div>`;
-  if (r.failed) return state("החיפוש לא הושלם", "לא הצלחנו להגיע לשרת. בדוק את החיבור ונסה שוב.", '<button type="button" class="primary" id="retryBtn">חיפוש מחדש</button>');
+  if (r.failed) return state("החיפוש לא הושלם", r.busy ? "יותר מדי חיפושים ברצף. חכה דקה ונסה שוב." : "לא הצלחנו להגיע לשרת. בדוק את החיבור ונסה שוב.", '<button type="button" class="primary" id="retryBtn">חיפוש מחדש</button>');
   if (r.outOfRange) return state("התאריך מחוץ ללוח", "יש לנו לוחות זמנים לשבועיים הקרובים בלבד. בחר תאריך קרוב יותר.");
   if (!r.trips?.length) {
     const other = S.mode !== "hybrid" ? '<button type="button" class="primary" id="hybridBtn">חיפוש אוטובוס ורכבת יחד</button>' : "";
@@ -1160,6 +1163,8 @@ account.start({
   code: mailCode,
   onVerified: (ok) => toast(ok ? "המייל אומת. אפשר להתחיל." : "קישור האימות כבר לא בתוקף. התחבר ובקש מייל חדש."),
   onUser(user) {
+    // Signing out, or another account in the same tab: nothing of the last person stays for the next one.
+    if (S.user && S.user.uid !== user?.uid) Object.assign(S, { active: null, recent: [], from: null, to: null, when: null, result: null, trip: null, afterSignIn: false });
     const entered = !S.user?.emailVerified && user?.emailVerified && S.account === "ready";
     S.user = user;
     S.account = "ready";
