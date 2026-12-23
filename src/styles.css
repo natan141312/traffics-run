@@ -40,6 +40,7 @@ svg{display:block;width:24px;height:24px;flex:none}
 :focus-visible{outline:3px solid var(--alight);outline-offset:2px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 main{flex:1;outline:none;width:100%}
+.offline{background:var(--change);color:#0A122B;text-align:center;font-weight:600;padding:8px 16px}
 .page{width:100%;max-width:680px;margin:0 auto;padding:20px 16px 28px;display:grid;gap:14px}
 .page.narrow{max-width:460px}
 .page h2{font-size:1.05rem}

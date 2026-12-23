@@ -939,6 +939,10 @@ function heroHtml() {
   const face = knownFace();
   return face ? `<span class="walker still" style="background-image:url('${esc(face)}')"></span>` : walker(hero());
 }
+const offlineNote = () => { document.getElementById("offline").hidden = navigator.onLine; };
+addEventListener("online", offlineNote);
+addEventListener("offline", offlineNote);
+offlineNote();
 const splashHero = document.querySelector(".splash .walker");
 if (splashHero) splashHero.outerHTML = heroHtml();
 const loader = () => `<div class="loader" role="status"><img class="hex" src="/art/badge.png" width="72" alt=""/><div class="road">${heroHtml()}<i></i><i></i><i></i></div><p>מחשב מסלולים…</p></div>`;
