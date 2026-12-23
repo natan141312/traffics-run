@@ -55,6 +55,9 @@ Owner: Nachman Malka. Reply in Hebrew, short, direct, truth over compliments. Th
 - Done: route line with dots, character (or photo) marker that walks and hops, loading animation, display modes (`tr:display`, choice only), "למה המסלול הזה" (`src/why.js`, tested, timetable numbers only). Checked at 375px in the local server: first-run choice, search loading, route, picker, demo walk, board/swap/alight cards, quick and large-text modes; day and night were not both seen on every screen. No console errors.
 - Not checked: real phone, photo badge with a signed-in account. No newer route image than TrafficRun-route.png: ask the owner if another was meant.
 
+## 23.12, later — LIVE (0164c32), owner approved
+Solid route line (no dots or gaps), top menu and card layout from 900px width, the boy on the loading screen.
+
 ## Rules
 - Work on `redesign`, deploy the preview only. Merge to `main` or deploy production only after the owner approves that change.
 - Keep the labels מוביט / רכבת / הייבריד / נסיעה פעילה and the "Crafted by Malka Systems" footer. Route colours: green board, yellow change, blue get off. "עליתי" red unmarked, green marked.
