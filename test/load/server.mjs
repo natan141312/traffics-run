@@ -21,8 +21,9 @@ if (root) {
       if (size > 4.5e6) return res.writeHead(413).end(); // Vercel's body limit
       res.status = (code) => ((res.statusCode = code), res);
       res.json = (data) => { res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify(data)); };
-      try { req.body = chunks.length ? JSON.parse(Buffer.concat(chunks)) : {}; } catch { return res.writeHead(400).end(); }
-      run(req, res);
+      // As on Vercel: the body is parsed on first read, and broken JSON throws there.
+      Object.defineProperty(req, "body", { get: () => (chunks.length ? JSON.parse(Buffer.concat(chunks)) : {}) });
+      try { run(req, res); } catch { res.writeHead(500).end(); }
     });
   }).listen(+port, "127.0.0.1", () => console.log("ready"));
 }

@@ -5,11 +5,15 @@ import { fileURLToPath } from "node:url";
 
 export const agent = new Agent({ keepAlive: true, maxSockets: 2000 });
 
-export function post(port, path, body, timeout = 15000) {
+// Each request comes from its own address, so the per-address rate limit does not hide capacity.
+let caller = 0;
+export const address = () => `10.${(++caller >> 16) & 255}.${(caller >> 8) & 255}.${caller & 255}`;
+
+export function post(port, path, body, timeout = 15000, ip = address()) {
   const t = performance.now();
   return new Promise((done) => {
     const data = typeof body === "string" ? body : JSON.stringify(body);
-    const req = request({ host: "127.0.0.1", port, path, method: "POST", agent, headers: { "Content-Type": "application/json" } }, (res) => {
+    const req = request({ host: "127.0.0.1", port, path, method: "POST", agent, headers: { "Content-Type": "application/json", "x-real-ip": ip } }, (res) => {
       let bytes = 0;
       res.on("data", (c) => (bytes += c.length));
       res.on("end", () => done({ status: res.statusCode, ms: performance.now() - t, bytes }));
@@ -21,7 +25,7 @@ export function post(port, path, body, timeout = 15000) {
 }
 
 export async function start(root, port) {
-  const child = spawn(process.execPath, [fileURLToPath(new URL("server.mjs", import.meta.url)), root, String(port)], { stdio: ["ignore", "pipe", "ignore"], env: { ...process.env, RATE_LIMIT: "off" } });
+  const child = spawn(process.execPath, [fileURLToPath(new URL("server.mjs", import.meta.url)), root, String(port)], { stdio: ["ignore", "pipe", "ignore"] });
   await new Promise((ok, no) => { child.stdout.once("data", ok); child.once("exit", no); });
   return child;
 }

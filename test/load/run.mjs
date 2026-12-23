@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync, mkdirSync, copyFileSync, readdirSync } fro
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { request } from "node:http";
-import { agent, mix, openLoop, pct, post, start, summary } from "./lib.mjs";
+import { address, agent, mix, openLoop, pct, post, start, summary } from "./lib.mjs";
 
 const [rootArg, what] = process.argv.slice(2);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -108,7 +108,7 @@ async function main(root) {
     // Clients that give up: the queued work still runs.
     for (let i = 0; i < 200; i++) {
       const [path, body] = m.plan();
-      const req = request({ host: "127.0.0.1", port, path, method: "POST" });
+      const req = request({ host: "127.0.0.1", port, path, method: "POST", headers: { "x-real-ip": address() } });
       req.on("error", () => {});
       req.end(JSON.stringify(body), () => setTimeout(() => req.destroy(), 100));
     }
@@ -147,11 +147,18 @@ async function main(root) {
     out("poison", (await poison).status);
     s.kill("SIGKILL");
 
+    // One address hammering: the limit should answer 429.
+    s = await start(root, port);
+    const hammer = [];
+    for (let i = 0; i < 700; i++) hammer.push(await post(port, ...m.stops(), 15000, "192.0.2.1"));
+    out("oneAddress700Stops", summary(hammer));
+    s.kill();
+
     // Damaged data file.
     for (const [name, content] of [["corrupt", "garbage"], ["missing", null]]) {
       const dir = resolve(root, "..", `snap-${name}`);
       mkdirSync(join(dir, "data"), { recursive: true });
-      for (const d of ["api", "engine"]) {
+      for (const d of ["api", "engine", "server"]) {
         mkdirSync(join(dir, d), { recursive: true });
         for (const f of readdirSync(join(root, d))) copyFileSync(join(root, d, f), join(dir, d, f));
       }
