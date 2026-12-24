@@ -631,3 +631,23 @@ html[data-display=big]{font-size:118%}
 .rail .do-tag.change{background:var(--change);color:#0A122B}
 .rail .do-tag.off{background:var(--alight);color:#fff}
 .rail.ribbon small{flex-basis:100%;color:var(--soft)}
+
+/* favourite places and walking all the way */
+.places{display:grid;gap:4px;min-width:0}
+.place-row{display:flex;gap:8px;overflow-x:auto;margin-inline:-16px;padding:2px 16px}
+.place{display:flex;align-items:center;gap:10px;flex:none;max-width:210px;min-height:58px;padding:8px 14px;border-radius:14px;border:1.5px solid var(--rule);background:var(--card);text-align:start}
+.place>svg{color:var(--link)}
+.place span{min-width:0}
+.place b,.place small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.place small{color:var(--soft);font-size:.82rem}
+.place.unset{border-style:dashed;border-color:var(--edge)}
+.places .text-btn{justify-self:start;padding-inline:0}
+.field.solo{border-radius:16px;border:1.5px solid var(--field-edge);padding-inline:16px}
+.field.solo::before{content:none}
+.walk-only{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:12px 14px;background:var(--card);border:1.5px solid var(--rule);border-radius:18px;padding:16px}
+.walk-only>svg{width:34px;height:34px}
+.walk-only .ghost-btn{grid-column:1/-1}
+.walk-only .primary,.walk-only .map,.walk-steps{grid-column:1/-1}
+.walk-steps{list-style:decimal;padding-inline-start:22px}
+.walk-steps li{padding:5px 0}
+.walk-steps small{color:var(--soft);margin-inline-start:8px}

@@ -115,3 +115,9 @@ When the context is about half full, or a phase ends: update this file, commit, 
 - Walk screen: street route and map, wrong-stop warning, and on arrival the floor, platform and line. The official data has one point per station and no train platforms, so there is no indoor route.
 - After every schedule refresh run `node tools/build_refs.mjs`, or new lines will have no live time (about 9% of lines have none already).
 - Not checked: a real phone, compass, and long background on iPhone.
+
+## Fastest way, walking and favourite places (24.12) — approved by the owner by voice, publish with tests
+- `engine/plan.mjs`: hybrid now puts the fastest arrival first, whatever it rides, and keeps a sensible train route on the list (before: the train won even when far slower). `walkOnly` offers walking up to 30 minutes, or longer only when it beats every ride. Rides far longer than the walk are dropped. A change from bus to train keeps 5 minutes.
+- The walking card shows an estimate; a tap asks `api/walk` for the street route and map.
+- `src/places.js` (tested): home, work and other places. On this device only: guests until the site is closed, signed in under `tr:places:<uid>`. Not synced between devices: that needs a Firestore rule. Recent searches now keep addresses too, never the person's own position.
+- Not checked: a real phone, a real signed-in account.

@@ -28,6 +28,10 @@ export const turnTo = (shown, target) => shown + ((((target - shown) % 360) + 54
 export const mapsLink = (stop) =>
   `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${stop.lat},${stop.lon}`)}&travelmode=walking`;
 
+// The whole way on foot. Without a chosen start, Google Maps starts from the phone's own position.
+export const walkLink = ({ from, to }, chosen) =>
+  `https://www.google.com/maps/dir/?api=1${chosen ? `&origin=${encodeURIComponent(`${from.lat},${from.lon}`)}` : ""}&destination=${encodeURIComponent(`${to.lat},${to.lon}`)}&travelmode=walking`;
+
 // How far along a street route the phone is: metres off it, done and left. points: [[lat, lon], ...]
 export function along(points, fix) {
   let done = 0, best = null;
@@ -67,10 +71,10 @@ export const waitText = (until) => (until === "עכשיו" ? "מגיע עכשי�
 export function atStop(leg, stop) {
   const line = leg.kind === "train" ? `הרכבת לכיוון ${leg.headsign}` : `קו ${leg.line}${leg.headsign ? ` לכיוון ${leg.headsign}` : ""}`;
   if (!inStation(leg, stop)) return { title: "אתה במקום הנכון, חכה כאן", facts: [stop.code && `תחנה ${stop.code}`, line].filter(Boolean), how: stop.code ? "ודא שזה המספר שעל השלט." : "" };
-  if (!stop.platform) return { title: "הגעת לתחנת הרכבת", facts: [line], how: "על המפה רואים איפה יושב כל רציף. מאיזה רציף יוצאים כתוב בשלט האלקטרוני, כי הנתונים הרשמיים לא אומרים." };
+  if (!stop.platform) return { title: "הגעת לתחנת הרכבת", facts: [line], how: "מספר הרציף לא מופיע בנתונים הרשמיים. הוא כתוב בשלט האלקטרוני שבכניסה." };
   const floor = /קומה\s*(\d+)/.exec(stop.name)?.[1];
   return {
     title: `הגעת לתחנה. עכשיו ל${floor ? `קומה ${floor}, ` : ""}רציף ${stop.platform}`, facts: [floor && `קומה ${floor}`, `רציף ${stop.platform}`, line].filter(Boolean),
-    how: "הנתונים הרשמיים נותנים נקודה אחת לכל הרציפים, אז בתוך התחנה הולכים לפי השלטים לרציף.",
+    how: "אין מפה של פנים התחנה בנתונים הרשמיים, אז לכו לפי השלטים לרציף וחכו שם.",
   };
 }

@@ -59,7 +59,8 @@ export function drawMap(box, { fix, stop, points, next = 0, heading = null, sign
     if (points) svg.append(shape("polyline", { points: line.map((p) => at(p).join(",")).join(" ") }));
     const [sx, sy] = at(stop);
     for (const p of platforms) { const [x, y] = at(p); svg.append(...badge(x, y, p.ref, "spot")); }
-    svg.append(shape("circle", { class: "goal-dot", cx: sx, cy: sy, r: 6 }), shape("path", { class: "post", d: `M${sx} ${sy}V${sy - 18}` }), ...badge(+sx, sy - 28, sign, "sign"));
+    svg.append(shape("circle", { class: "goal-dot", cx: sx, cy: sy, r: 6 }));
+    if (sign) svg.append(shape("path", { class: "post", d: `M${sx} ${sy}V${sy - 18}` }), ...badge(+sx, sy - 28, sign, "sign"));
     svg.append(shape("path", { class: "look", d: "M0 0 -22 -46A51 51 0 0 1 22 -46Z" }), shape("circle", { class: "me", r: 8 }));
     const credit = Object.assign(document.createElement("a"), { href: "https://www.openstreetmap.org/copyright", target: "_blank", rel: "noopener", textContent: "© OpenStreetMap" });
     box.replaceChildren(...pics, svg, credit);
