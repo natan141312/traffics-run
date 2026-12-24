@@ -1,13 +1,16 @@
 // Request handling shared by the Vercel functions and the local dev server.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { nearbyPlaces, parseNet, searchPlaces } from "./net.mjs";
+import { findStreets, nearbyPlaces, parseNet, searchPlaces } from "./net.mjs";
 import { MODES, dayIndex, plan } from "./plan.mjs";
 
 let cached;
 const loadNet = () => (cached ??= parseNet(readFileSync(join(process.cwd(), "data", "net.bin.gz"))));
 
 export class BadRequest extends Error {}
+
+// Streets named by bus stops, for addresses the free map does not know.
+export const streets = (q, net = loadNet()) => findStreets(net, q);
 
 export function israelNow(now = new Date()) {
   const [date, clock] = now.toLocaleString("sv-SE", { timeZone: "Asia/Jerusalem" }).split(" ");

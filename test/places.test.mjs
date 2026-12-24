@@ -2,6 +2,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { geocode, toPlaces } from "../server/geocode.mjs";
 import { route, stops, BadRequest } from "../engine/service.mjs";
+import { findStreets, parseNet } from "../engine/net.mjs";
+import { readFileSync } from "node:fs";
+
+let net;
+const loadNet = () => (net ??= parseNet(readFileSync(new URL("../data/net.bin.gz", import.meta.url))));
 
 const f = (name, extra = {}) => ({ properties: { name, city: "חיפה", countrycode: "IL", ...extra }, geometry: { coordinates: [35, 32.8] } });
 
@@ -99,4 +104,40 @@ test("house numbers are read with or without a letter, and a name without one as
   const { fetcher, asked } = photon({ "קניון עזריאלי": [f("קניון עזריאלי", { city: "תל אביב-יפו" })] });
   await geocode("קניון עזריאלי", fetcher);
   assert.equal(asked.length, 1);
+});
+
+test("a street the free map lacks comes from the bus stops named after it", async () => {
+  const local = [{ name: "שדרות רובע יזרעאל", city: "עפולה", lat: 32.61509, lon: 35.31115 }];
+  const { fetcher, asked } = photon({ "רובע יזרעאל 45": [quarter, haifaQuarter], "רובע יזרעאל": [quarter, haifaQuarter] });
+  const out = await geocode("רובע יזרעאל 45", fetcher, { streets: () => local });
+  assert.deepEqual(out[0], { name: "שדרות רובע יזרעאל 45", detail: "עפולה · מיקום משוער לפי הרחוב", lat: 32.61509, lon: 35.31115 });
+  assert.equal(asked.at(-1), "שדרות רובע יזרעאל 45 עפולה", "the map is asked for the house by the street's full name");
+  assert.ok(out.some((p) => p.name === "רובע יזרעאל"), "the neighbourhood is still offered");
+});
+
+test("the bus-stop street finds the house when the map has the house but not the street", async () => {
+  const { fetcher } = photon({ "רובע יזרעאל 46": [quarter], "שדרות רובע יזרעאל 46 עפולה": [house("46")] });
+  const out = await geocode("רובע יזרעאל 46", fetcher, { streets: () => [{ name: "שדרות רובע יזרעאל", city: "עפולה", lat: 1, lon: 2 }] });
+  assert.deepEqual(out[0], { name: "שדרות רובע יזרעאל 46", detail: "עפולה", lat: 32.8, lon: 35 });
+});
+
+test("bus-stop streets are not asked for when the map knows the street, and a failing lookup changes nothing", async () => {
+  let used = 0;
+  const { fetcher } = photon({ "רובע יזרעאל 47": [quarter], "רובע יזרעאל": [avenue] });
+  await geocode("רובע יזרעאל 47", fetcher, { streets: () => { used++; return []; } });
+  assert.equal(used, 0);
+  const second = photon({ "רובע יזרעאל 48": [quarter] });
+  const out = await geocode("רובע יזרעאל 48", second.fetcher, { streets: () => { throw new Error("no data"); } });
+  assert.deepEqual(out.map((p) => p.name), ["רובע יזרעאל"]);
+});
+
+test("streets from the real bus stop names", () => {
+  const net = loadNet();
+  for (const q of ["רובע יזרעאל 42", "שדרות רובע יזרעאל 42 עפולה", "שד' רובע יזרעאל"]) {
+    const [first] = findStreets(net, q);
+    assert.equal(first?.name, "שדרות רובע יזרעאל", q);
+    assert.equal(first.city, "עפולה");
+  }
+  assert.equal(findStreets(net, "רחוב הרצל 5 חדרה")[0].city, "חדרה");
+  assert.deepEqual(findStreets(net, "42"), []);
 });

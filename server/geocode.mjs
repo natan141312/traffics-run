@@ -67,26 +67,30 @@ async function ask(q, fetcher) {
 
 // A neighbourhood or a street that shares the street's words hides the house: when no result carries the typed
 // house number, find the street by its words, then ask for that street's house. If the map has no such house,
-// offer the street itself with the number kept, marked as approximate.
-async function findHouse(q, number, found, fetcher) {
+// offer the street itself with the number kept, marked as approximate. A street the map does not know at all
+// can still come from `streets`: the bus stops, which are named after their streets.
+const guessOf = (street, number) => ({ p: { name: `${street.name} ${number}`, detail: [street.city, "מיקום משוער לפי הרחוב"].filter(Boolean).join(" · "), lat: street.lat, lon: street.lon }, all: true, house: true });
+async function findHouse(q, number, found, fetcher, streetsOf) {
   const wanted = words(q);
   if (!wanted.length) return [];
   const streets = rank(await ask(wanted.join(" "), fetcher).catch(() => []), q).filter((r) => r.all);
-  const street = [...streets, ...found].map((r) => r.p).find((p) => p.kind === "street");
+  const mapStreet = [...streets, ...found].map((r) => r.p).find((p) => p.kind === "street");
+  let local = [];
+  try { local = mapStreet ? [] : streetsOf?.(q) ?? []; } catch { local = []; }
+  const street = mapStreet ?? local[0];
   if (!street) return streets;
   const houses = rank(await ask(`${street.name} ${number} ${street.city}`.trim(), fetcher).catch(() => []), q)
     .filter((r) => r.house && r.all);
   if (houses.length) return [...houses, ...streets];
-  const guess = { name: `${street.name} ${number}`, detail: [street.city, "מיקום משוער לפי הרחוב"].filter(Boolean).join(" · "), lat: street.lat, lon: street.lon };
-  return [{ p: guess, all: true, house: true }, ...streets];
+  return [guessOf(street, number), ...local.slice(1).map((st) => guessOf(st, number)), ...streets];
 }
 
-export async function geocode(query, fetcher = fetch) {
+export async function geocode(query, fetcher = fetch, { streets } = {}) {
   const q = tidy(query);
   if (cache.has(q)) return cache.get(q);
   let found = rank(await ask(q, fetcher), q);
   const number = houseNumber(q);
-  if (number && !found.some((r) => r.house)) found = [...(await findHouse(q, number, found, fetcher)), ...found];
+  if (number && !found.some((r) => r.house)) found = [...(await findHouse(q, number, found, fetcher, streets)), ...found];
   const places = [], seen = new Set();
   for (const { p } of found) {
     const key = `${p.name}|${p.detail}`;
