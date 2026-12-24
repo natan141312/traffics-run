@@ -5,7 +5,7 @@ import { findStreets, nearbyPlaces, parseNet, searchPlaces } from "./net.mjs";
 import { MODES, beatsWalk, dayIndex, plan, walkOnly } from "./plan.mjs";
 
 let cached;
-const loadNet = () => (cached ??= parseNet(readFileSync(join(process.cwd(), "data", "net.bin.gz"))));
+export const loadNet = () => (cached ??= parseNet(readFileSync(join(process.cwd(), "data", "net.bin.gz"))));
 
 export class BadRequest extends Error {}
 

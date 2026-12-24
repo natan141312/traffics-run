@@ -1,11 +1,12 @@
 import { art, emptyArt, icons } from "./icons.js";
 import { locate } from "./gps.js";
-import { compassHeading, distanceText, mapsLink, side, towards, turnTo, walkLink } from "./walk.js";
+import { along, atStop, compassHeading, distanceText, inStation, mapsLink, nextStep, side, towards, turnTo, walkLink, wrongStop } from "./walk.js";
+import { drawMap } from "./map.js";
 import * as account from "./account.js";
 import { dueAlert, shareText } from "./alerts.js";
 import { reasons } from "./why.js";
 import { swipeToDelete, withoutIndex } from "./swipe.js";
-import { liveText } from "./live.js";
+import { SOURCE, byPhone, compare, liveTarget, missedChange, sourceText, withLive } from "./live.js";
 import { addRecent, matching, mergePlaces, placesScreens, samePlace } from "./places.js";
 
 const MODES = {
@@ -231,7 +232,7 @@ function bindField(key) {
     if (i >= 0) { input.setAttribute("aria-activedescendant", `${key}-${i}`); list.children[i].scrollIntoView({ block: "nearest" }); }
   };
   // Favourites by name, and all of them in an empty field.
-  const saved = (q) => (key === "place" ? [] : matching(S.places, q));
+  const saved = (q) => (key === "place" ? [] : matching(S.places, q).filter((p) => !samePlace(p.place, S[key === "from" ? "to" : "from"])));
   const savedRow = (p, i) => `<li id="${key}-${i}" role="option" aria-selected="false">${icons[p.kind] ?? icons.star}<span><b>${esc(p.name)}</b><small>${esc(p.place.label)}</small></span></li>`;
   const showSaved = () => {
     items = saved("");
@@ -286,35 +287,54 @@ function useLocation() {
   if (!navigator.geolocation) return toast("הדפדפן לא תומך במיקום. בחר תחנה מהרשימה.");
   toast("מאתר את המיקום שלך…");
   navigator.geolocation.getCurrentPosition(
-    ({ coords }) => { S.from = { lat: coords.latitude, lon: coords.longitude, label: HERE }; toast(""); if (S.view === "home") render(); },
+    (p) => { allowLocation(true); setHere(p); toast(""); },
     () => toast("אין גישה למיקום. אפשר לאשר בהגדרות הדפדפן או לבחור תחנה."),
-    { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
+    { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
   );
+}
+// Allowed once, the position is found by itself from then on, until it is refused or stopped by hand.
+const locationAllowed = () => { try { return localStorage.getItem("tr:loc") === "yes"; } catch { return false; } };
+const allowLocation = (yes) => { try { localStorage.setItem("tr:loc", yes ? "yes" : "no"); } catch { /* asked again next time */ } };
+function setHere({ coords }) {
+  const typing = view.contains(document.activeElement?.closest("input"));
+  S.from = { lat: coords.latitude, lon: coords.longitude, label: HERE, at: Date.now() };
+  if (S.view !== "home") return;
+  if (typing) { if (document.activeElement.id !== "from") $("#from").value = HERE; } else render();
+}
+// "My position" is where the person is now, never where they were at an earlier search.
+const HERE_MAX = 60000;
+function freshHere() {
+  return new Promise((done) => {
+    if (!navigator.geolocation) return done(false);
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => { S.from = { lat: coords.latitude, lon: coords.longitude, label: HERE, at: Date.now() }; done(true); },
+      () => done(false), { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 });
+  });
+}
+const isHere = (p) => p?.label === HERE && !p.id;
+function autoHere() {
+  if (S.view !== "home" || !locationAllowed() || (S.from && !isHere(S.from)) || $("#from")?.value.trim().replace(HERE, "")) return;
+  navigator.geolocation?.getCurrentPosition((p) => { if (S.view === "home" && (!S.from || isHere(S.from)) && !$("#from")?.value.trim().replace(HERE, "")) setHere(p); }, () => {}, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
 }
 
 // A favourite is one tap: from the place already chosen, otherwise from where the person is now.
 let goingTo = 0;
-function goTo(place) {
+async function goTo(place) {
   S.to = place;
   const typed = $("#from")?.value.trim();
-  const here = S.from && !S.from.id && S.from.label === HERE;
+  const here = isHere(S.from);
+  if (here && Date.now() - (S.from.at ?? 0) <= HERE_MAX) return runSearch();
   if (!here && (S.from ? !samePlace(S.from, place) : typed)) return runSearch();
   const mine = ++goingTo;
-  const failed = () => {
-    if (mine !== goingTo || S.view !== "home") return;
-    S.from = null;
-    render();
-    $("#searchError").textContent = "לא מצאנו את המיקום שלך. בוחרים מאיפה יוצאים, ולוחצים ״חיפוש מסלול״.";
-    $("#from").focus();
-  };
-  if (!navigator.geolocation) return failed();
   toast("מאתר את המיקום שלך…");
-  navigator.geolocation.getCurrentPosition(({ coords }) => {
-    if (mine !== goingTo || S.view !== "home" || S.to !== place) return;
-    toast("");
-    S.from = { lat: coords.latitude, lon: coords.longitude, label: HERE, at: Date.now() };
-    runSearch();
-  }, () => { toast(""); failed(); }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 });
+  const found = await freshHere();
+  if (mine !== goingTo || S.view !== "home" || S.to !== place) return;
+  toast("");
+  if (found) { allowLocation(true); return runSearch(); }
+  S.from = null;
+  render();
+  $("#searchError").textContent = "לא מצאנו את המיקום שלך. בוחרים מאיפה יוצאים, ולוחצים ״חיפוש מסלול״.";
+  $("#from").focus();
 }
 // Signed in, each person's places have their own key, so nobody else on this device sees them after signing out.
 const placesKey = () => `tr:places:${S.user.uid}`;
@@ -340,6 +360,17 @@ async function runSearch() {
     const typed = $(`#${key}`)?.value.trim();
     if (S[key] || !typed) continue;
     S[key] = await resolvePlace(typed);
+  }
+  if (isHere(S.from) && S.to && Date.now() - (S.from.at ?? 0) > HERE_MAX) {
+    toast("מעדכן את המיקום שלך…");
+    const found = await freshHere();
+    toast("");
+    if (!found) {
+      S.from = null;
+      if (S.view !== "home") go("home"); else render();
+      $("#searchError").textContent = "לא הצלחנו למצוא את המיקום העכשווי שלך. נסה שוב, או בחר תחנה מהרשימה.";
+      return;
+    }
   }
   const missing = !S.from ? "from" : !S.to ? "to" : null;
   if (missing) {
@@ -421,9 +452,26 @@ function resultsHtml() {
     <button type="button" class="ghost-btn" id="laterBtn">יציאות מאוחרות יותר</button></div>`;
 }
 // Walking all the way. The time is an estimate from the straight line, so it says so.
-const walkCard = (w) => `<section class="walk-only">${icons.walk}<div><h2>הליכה בלבד${w.fastest ? ' <span class="tag">הכי מהר</span>' : ""}</h2>
-  <p><b>כ־${minutes(w.seconds)} דק׳</b>, בערך ${distanceText(w.metres)}</p></div>
-  <a class="ghost-btn" target="_blank" rel="noopener" href="${esc(walkLink(w, S.from?.id || S.from?.label !== HERE))}">מסלול הליכה בגוגל מפות</a></section>`;
+const walkCard = (w) => `<section class="walk-only">${icons.walk}<div><h2>הליכה בלבד${w.fastest ? ' <span class="tag" id="walkTag">הכי מהר</span>' : ""}</h2>
+  <p id="walkSum"><b>כ־${minutes(w.seconds)} דק׳</b>, בערך ${distanceText(w.metres)}</p></div>
+  <div class="map" id="walkMap" hidden></div><ol class="walk-steps" id="walkSteps" hidden></ol>
+  <button type="button" class="primary" id="walkShow">הצגת מסלול ההליכה</button>
+  <a class="ghost-btn" target="_blank" rel="noopener" href="${esc(walkLink(w, !isHere(S.from)))}">ניווט בגוגל מפות</a></section>`;
+// The street route is asked for only on a tap. It replaces the estimate with the real distance.
+async function showWalk(w, button) {
+  button.disabled = true;
+  let route = null;
+  try { ({ route } = await api("walk", { from: w.from, to: w.to })); } catch { /* the link to Google Maps still works */ }
+  if (!button.isConnected) return;
+  button.hidden = true;
+  if (!route) { button.nextElementSibling.focus(); return toast("לא הצלחנו להביא מסלול לפי רחובות. אפשר לנווט בגוגל מפות."); }
+  $("#walkSum").innerHTML = `<b>${minutes(route.seconds)} דק׳</b>, ${distanceText(route.metres)} לפי רחובות`;
+  if (route.seconds > w.seconds + 60) $("#walkTag")?.remove();
+  drawMap($("#walkMap"), { fix: w.from, stop: w.to, points: route.points });
+  const steps = route.steps.map((s, i) => ({ ...s, text: s.type === "arrive" ? "הגעתם ליעד" : s.text, long: (route.steps[i + 1]?.at ?? s.at) - s.at }));
+  $("#walkSteps").innerHTML = steps.map((s) => `<li>${esc(s.text)}${s.long >= 10 ? `<small>${distanceText(s.long)}</small>` : ""}</li>`).join("");
+  $("#walkSteps").hidden = false;
+}
 function cardsHtml(r, first, quickest) {
   let shown = "";
   return r.trips.slice(first).map((t, n) => {
@@ -466,6 +514,7 @@ const walkTotal = (t) => Math.round((t.walkIn + t.walkOut + t.legs.reduce((a, l)
 function bindResults() {
   bindBack();
   favourites.bindStar();
+  $("#walkShow")?.addEventListener("click", (e) => showWalk(S.result.walk, e.currentTarget));
   $("#retryBtn")?.addEventListener("click", runSearch);
   $("#hybridBtn")?.addEventListener("click", () => setMode("hybrid"));
   $("#laterBtn")?.addEventListener("click", () => {
@@ -543,9 +592,11 @@ function bindTrip() {
 function bindTripActions(trip) {
   $("#startBtn").addEventListener("click", () => {
     if (S.active && !confirm("יש כבר נסיעה פעילה. להחליף אותה בנסיעה הזאת?")) return;
-    stopGps();
     setActive({ ...trip, leg: 0, aboard: false });
     go("active");
+    startGps(); // one permission, straight from the tap, for the whole trip
+    // Leaving soon: straight to the way to the stop.
+    if (walkStop(S.active) && trip.legs[0].depart - serviceSeconds(trip.date) < 3600) { startWalk(); go("walk"); }
   });
   $("#saveBtn")?.addEventListener("click", async (e) => {
     if (!signedIn()) { S.afterSignIn = true; toast("מסלולים נשמרים בחשבון. התחבר, ואז אפשר לשמור."); return go("account"); }
@@ -573,16 +624,16 @@ function untilText(t, sec) {
     + Math.floor((((sec % 86400) + 86400) % 86400) / 60) - (now[0] * 60 + +now[1]);
   if (diff > 90) return dayName(t.date, sec);
   if (diff > 0) return `בעוד ${diff} דק׳`;
-  return diff === 0 ? "עכשיו" : "השעה בלוח עברה";
+  return diff === 0 || (t.legs[t.leg]?.source && diff === -1) ? "עכשיו" : "השעה עברה";
 }
 
 function activeHtml() {
-  const t = S.active;
+  const t = liveTrip();
   if (!t) return `
     <section class="bar"><div><h1>נסיעה פעילה</h1><p>כאן רואים רק את הצעד הבא</p></div></section>
     <div class="page"><div class="state">${emptyArt()}<h2>אין נסיעה פעילה</h2><p>נראה שאין לך נסיעה פעילה כרגע.<br>חפש מסלול וצא לדרך!</p><button type="button" class="primary" id="toSearch">חיפוש מסלול</button></div></div>`;
   const total = t.legs.length * 2, step = t.leg * 2 + (t.aboard ? 1 : 0);
-  const head = `<section class="bar"><div><h1>${esc(t.to.label)}</h1><p>הגעה ${clock(t.arrive)}, לפי הלוח</p></div></section>
+  const head = `<section class="bar"><div><h1>${esc(t.to.label)}</h1><p>הגעה ${clock(t.arrive)}, ${t.estimated ? SOURCE.estimate : SOURCE.plan}</p></div></section>
     <div class="progress" role="progressbar" aria-label="התקדמות בנסיעה" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${step}">
       ${t.legs.map((l, i) => `<i class="seg ${l.kind} ${i < t.leg ? "done" : i === t.leg && t.aboard ? "now" : ""}" style="flex-grow:${l.arrive - l.depart}"></i>`).join('<i class="dot change"></i>')}</div>`;
   if (t.leg >= t.legs.length) return `${head}<div class="page"><section class="step alight"><p class="do">הגעת</p><h2>${esc(t.to.label)}</h2>
@@ -598,7 +649,8 @@ function activeHtml() {
       <p class="do">${t.aboard ? "יורדים ב" : "עולים ב"}</p>
       <h2>${where(leg, stop)}</h2>
       ${stopNo(stop)}
-      <p class="step-time"><b>${clock(time)}</b><span>${untilText(t, time)}<small>לפי הלוח</small></span></p>
+      <p class="step-time"><b>${clock(time)}</b><span><span id="stepUntil">${untilText(t, time)}</span></span></p>
+      ${liveHtml()}
       <div class="step-line">${lineChip(leg)}<span>${t.aboard ? `${rides === 1 ? "תחנה אחת" : `${rides} תחנות`} מהעלייה` : leg.headsign ? `לכיוון ${esc(leg.headsign)}` : ""}</span>${platform(stop) ? `<b class="plat">${platform(stop)}</b>` : ""}</div>
       ${!t.aboard && walk >= 60 ? `<p class="hint">${icons.walk}${minutes(walk)} דק׳ הליכה עד התחנה</p>` : ""}
       ${walkStop(t) ? `<button type="button" class="ghost-btn" id="walkBtn">${icons.walk}לך לתחנה</button>` : ""}
@@ -636,7 +688,7 @@ function alertsHtml() {
     ${S.alerts ? `<p><b>ההתראות פועלות.</b> ${system}</p>` : ""}
     ${button ? `<button type="button" class="ghost-btn" id="alertsBtn">${installed() ? "הפעלת התראות" : "התקנה / הפעלת התראות"}</button>` : ""}
     ${how}
-    <p class="note">התראה 5 דק׳ לפני עלייה (ואם צריך ללכת לתחנה, מוקדם יותר) ו־3 דק׳ לפני ירידה או החלפה, לפי הלוח ולא בזמן אמת. כשהטלפון נעול או האתר סגור אי אפשר לסמוך עליהן.</p></div>`;
+    <p class="note">התראה 5 דק׳ לפני עלייה (ואם צריך ללכת לתחנה, מוקדם יותר) ו־3 דק׳ לפני ירידה או החלפה. ההתראה לפי המיקום שלך, אחר כך לפי מיקום האוטובוס, ורק אם אין שניהם לפי הלוח. כשהטלפון נעול או האתר סגור אי אפשר לסמוך עליהן.</p></div>`;
 }
 
 let audio;
@@ -692,8 +744,14 @@ function checkAlerts() {
     if (!t || banner.dataset.trip !== tripId(t) || t.leg > +i || (step === "board" && t.leg === +i && t.aboard)) hideAlert();
   }
   if (!t) return;
-  const due = dueAlert(t, serviceSeconds(t.date));
-  if (!due) { if (banner.dataset.key) hideAlert(); return; }
+  const due = alertNow(t);
+  if (!due) {
+    if (banner.dataset.key) hideAlert();
+    // Called off by a live position: it has to sound again when the stop is really near.
+    const key = `${t.leg}:off`;
+    if (t.alerted?.includes(key)) setActive({ ...t, alerted: t.alerted.filter((k) => k !== key) });
+    return;
+  }
   const fresh = !t.alerted?.includes(due.key);
   if (!fresh && banner.dataset.key !== due.key) return;
   if (fresh) setActive({ ...t, alerted: [...(t.alerted ?? []), due.key] });
@@ -734,12 +792,12 @@ function liveRows(t) {
   return rows;
 }
 const liveRail = (t) => `<h2>איפה אני במסלול</h2><p class="source" id="source"></p><p class="next-stop" id="nextStop"></p>
-  ${t.aboard && t.legs[t.leg] ? `<button type="button" class="ghost-btn" id="gpsBtn" aria-pressed="${gps.watch !== null}">${icons.here}${gps.watch !== null ? "הפסקת השימוש במיקום" : "הזזה לפי המיקום שלי"}</button>` : ""}
+  ${t.legs[t.leg] ? `<button type="button" class="ghost-btn" id="gpsBtn" aria-pressed="${gps.watch !== null}">${icons.here}${gps.watch !== null ? "הפסקת השימוש במיקום" : "הזזה לפי המיקום שלי"}</button>` : ""}
   <button type="button" class="ghost-btn" id="demoBtn">${demo ? "עצירת ההדגמה" : "הדגמה: כך זה נע במסלול"}</button>
   <div class="live-rail"><ol class="rail">${liveRows(t).map((r) => `<li class="node ${r.node} ${r.to ? `to ${r.to}` : ""}" data-at="${r.at}" data-leg="${r.leg}"><i aria-hidden="true"></i><time>${r.time}</time><div><b>${r.title}</b>${r.text ? `<span>${r.text}</span>` : ""}</div></li>`).join("")}</ol>
   <span class="trail" id="trail" aria-hidden="true"></span><span class="veh" id="veh" aria-hidden="true">${markerHtml()}</span></div>
   ${pickerHtml()}
-  <p class="note">המיקום נקרא רק אחרי לחיצה על הכפתור, ונשאר בטלפון. אין כאן מעקב אחרי האוטובוס או הרכבת עצמם.</p>`;
+  <p class="note">אחרי שאישרת פעם אחת, המיקום נקרא לבד בזמן נסיעה פעילה, עד שמפסיקים אותו כאן. כדי לחשב הליכה לפי רחובות הוא נשלח לשרת שלנו ולשירות המסלולים החופשי של OpenStreetMap. אנחנו לא שומרים אותו בחשבון.</p>`;
 
 // A fast run through the whole trip, to see the logo travel. Always labelled, never mixed with real position.
 let demo = null;
@@ -764,20 +822,37 @@ function place(top, start) {
 }
 
 // The phone's position, kept in memory only.
-const gps = { watch: null, fix: null, denied: false };
+const gps = { watch: null, fix: null, denied: false, asked: 0 };
 function startGps() {
   if (!navigator.geolocation) return toast("הדפדפן לא תומך במיקום. התנועה לפי הלוח.");
+  if (gps.watch !== null) navigator.geolocation.clearWatch(gps.watch);
   gps.denied = false;
+  gps.asked = Date.now();
   gps.watch = navigator.geolocation.watchPosition(
-    ({ coords }) => { gps.fix = { lat: coords.latitude, lon: coords.longitude, accuracy: coords.accuracy, at: Date.now() }; moveVehicle(); },
+    ({ coords, timestamp }) => {
+      // A phone may hand over an old reading first. Its own time tells, when that clock makes sense.
+      const age = Date.now() - timestamp;
+      gps.fix = { lat: coords.latitude, lon: coords.longitude, accuracy: coords.accuracy, at: Date.now() - (age > 0 && age < 864e5 ? age : 0) };
+      allowLocation(true);
+      moveVehicle();
+      drawWalk();
+    },
     (error) => {
       if (error.code !== 1) return; // no signal for a moment: the old fix goes stale by itself
       stopGps();
+      allowLocation(false);
       gps.denied = true;
       render();
     },
-    { enableHighAccuracy: true, maximumAge: 5000 },
+    { enableHighAccuracy: true, maximumAge: 0 },
   );
+}
+// Phones freeze a watch when the app goes to the background, and it can stay on the old place. So it is started again
+// on every return, and whenever nothing new arrived for 20 seconds.
+function keepGps(returned) {
+  if (document.hidden || !S.active || S.active.leg >= S.active.legs.length || !navigator.geolocation) return;
+  if (gps.watch === null) { if (locationAllowed() && !gps.denied) { startGps(); if (S.view === "active") redraw(); } return; }
+  if (returned || Date.now() - Math.max(gps.asked, gps.fix?.at ?? 0) > 20000) startGps();
 }
 function stopGps() {
   if (gps.watch !== null) navigator.geolocation.clearWatch(gps.watch);
@@ -802,6 +877,18 @@ function position(t, now) {
   const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
   const leg = t.legs[t.leg], prev = t.legs[t.leg - 1];
   // Once the timetable says the ride left, the logo travels with it even before "עליתי" is marked.
+  if (leg && !t.aboard && gps.watch !== null) {
+    const stop = leg.stops[0], fix = gps.fix, good = fix && Date.now() - fix.at <= 60000 && fix.accuracy <= 100 && Number.isFinite(stop.lat);
+    if (good) {
+      // Where the person really is wins over the timetable: at the stop, on the way to it, or already riding.
+      const { metres } = towards(fix, stop), walk = t.leg ? leg.walkBefore : t.walkIn;
+      if (metres <= 60) return { leg: t.leg, at: leg.depart, gps: true, near: true };
+      const riding = now > leg.depart ? locate(leg, fix, Date.now()).time : undefined;
+      if (riding !== undefined && metres > 300) return { leg: t.leg, at: riding, gps: true, moving: true };
+      if (walk >= 60) return { leg: t.leg, walking: true, at: leg.depart - Math.min(walk, (metres * 1.3) / 1.25), gps: true, moving: true };
+      return { leg: t.leg, at: leg.depart, gps: true };
+    }
+  }
   if (leg && !t.aboard && now > leg.depart) return { leg: t.leg, at: clamp(now, leg.depart, leg.arrive), moving: now < leg.arrive, unmarked: true };
   if (leg && t.aboard) {
     const found = gps.watch === null ? null : locate(leg, gps.fix, Date.now());
@@ -820,7 +907,7 @@ function position(t, now) {
 }
 
 function moveVehicle() {
-  const veh = $("#veh"), t = S.active;
+  const veh = $("#veh"), t = liveTrip();
   if (!veh || !t || demo) return;
   const now = serviceSeconds(t.date), p = position(t, now);
   const rows = [...view.querySelectorAll(".live-rail li")];
@@ -865,12 +952,12 @@ function bindActive() {
   });
   $("#alertsBtn")?.addEventListener("click", enableAlerts);
   $("#walkBtn")?.addEventListener("click", () => { startWalk(); go("walk"); });
-  $("#gpsBtn")?.addEventListener("click", () => { if (gps.watch === null) startGps(); else stopGps(); render(); $("#gpsBtn")?.focus(); });
+  $("#gpsBtn")?.addEventListener("click", () => { if (gps.watch === null) startGps(); else { stopGps(); allowLocation(false); } render(); $("#gpsBtn")?.focus(); });
   requestAnimationFrame(() => $("#veh")?.classList.add("glide"));
   const update = (patch) => { setActive({ ...S.active, ...patch }); render(); checkAlerts(); };
   $("#toSearch")?.addEventListener("click", () => go("home"));
   $("#aboardBtn")?.addEventListener("click", () => { update({ aboard: !S.active.aboard }); $("#aboardBtn").focus(); });
-  $("#offBtn")?.addEventListener("click", () => { stopGps(); update({ leg: S.active.leg + 1, aboard: false }); });
+  $("#offBtn")?.addEventListener("click", () => { if (S.active.leg === S.active.legs.length - 1) stopGps(); update({ leg: S.active.leg + 1, aboard: false }); });
   $("#endBtn")?.addEventListener("click", () => {
     if (S.active.leg < S.active.legs.length && !confirm("לבטל את הנסיעה הפעילה?")) return;
     setActive(null);
@@ -891,7 +978,8 @@ function walkStop(t) {
 let walking = null;
 function startWalk() {
   stopWalk();
-  const w = (walking = { fix: null, heading: null, turn: 0, denied: false, noCompass: false });
+  const w = (walking = { heading: null, turn: 0, noCompass: false });
+  if (gps.watch === null) startGps();
   w.orient = (event) => {
     const heading = compassHeading(event, screen.orientation?.angle ?? 0);
     if (heading === null) return;
@@ -906,17 +994,11 @@ function startWalk() {
   listen();
   // Some browsers ask first, and only straight from a tap, so nothing is awaited before this. A refusal just means no events.
   window.DeviceOrientationEvent?.requestPermission?.(true).then(listen, () => {});
-  w.watch = navigator.geolocation?.watchPosition(
-    ({ coords }) => { w.fix = { lat: coords.latitude, lon: coords.longitude, accuracy: coords.accuracy, at: Date.now() }; drawWalk(); },
-    (error) => { if (error.code === 1) { w.denied = true; drawWalk(); } },
-    { enableHighAccuracy: true, maximumAge: 2000 },
-  );
   w.tick = setInterval(drawWalk, 1000);
   w.wait = setTimeout(() => { w.noCompass = w.heading === null; drawWalk(); }, 4000);
 }
 function stopWalk() {
   if (!walking) return;
-  if (walking.watch !== undefined) navigator.geolocation.clearWatch(walking.watch);
   window.removeEventListener("deviceorientationabsolute", walking.orient);
   window.removeEventListener("deviceorientation", walking.orient);
   clearInterval(walking.tick);
@@ -925,22 +1007,28 @@ function stopWalk() {
 }
 
 function walkHtml() {
-  const t = S.active, leg = t.legs[t.leg], stop = walkStop(t);
+  const t = liveTrip(), leg = t.legs[t.leg], stop = walkStop(t);
   return `
   <div class="page walk">
     <section class="title"><button type="button" class="icon-btn" data-back aria-label="חזרה לנסיעה">${icons.back}</button><h1>לך לתחנה</h1></section>
     <section class="walk-stop">
       <h2>${where(leg, stop)}</h2>
       <p>${stopNo(stop)}${platform(stop) ? `<b class="plat">${platform(stop)}</b>` : ""}</p>
-      <p class="step-line">${lineChip(leg)}<span>יוצא ב־${clock(leg.depart)}, <span id="walkUntil">${untilText(t, leg.depart)}</span> (לפי הלוח)</span></p>
-      <p class="live-line" id="walkLive" role="status" hidden></p>
+      <p class="step-line">${lineChip(leg)}<span>יוצא ב־${clock(leg.depart)}, <span id="stepUntil">${untilText(t, leg.depart)}</span></span></p>
+      ${liveHtml()}
     </section>
+    <section class="arrived" id="arrived" role="status" hidden></section>
+    <p class="wrong-stop" id="wrongStop" role="alert" hidden></p>
+    <div class="map" id="map" hidden></div>
+    <p class="walk-step" id="walkStep"></p>
     ${walking ? `<div class="compass" id="compass" hidden><span id="arrow" aria-hidden="true"><svg viewBox="0 0 100 100"><path d="M50 6 84 88 50 70 16 88Z"/></svg></span></div>
     <p class="walk-far" id="walkFar"></p>`
-    : '<button type="button" class="primary" id="walkStart">הפעלת מצפן ומיקום</button>'}
-    <a class="${walking ? "primary" : "ghost-btn"}" target="_blank" rel="noopener" href="${esc(mapsLink(stop))}">נווט בגוגל מפות</a>
+    : ""}
+    <button type="button" class="${walking ? "ghost-btn" : "primary"}" id="walkStart" hidden>${walking ? "הפעלת מצפן" : "הפעלת מצפן ומיקום"}</button>
+    ${walking ? '<button type="button" class="primary" id="walkDone">הגעתי, לנסיעה הפעילה</button>' : ""}
+    <a class="ghost-btn" target="_blank" rel="noopener" href="${esc(mapsLink(stop))}">נווט בגוגל מפות</a>
     ${walking ? '<p class="walk-note" id="walkNote" role="status"></p>' : ""}
-    <p class="note">החץ והמרחק הם בקו ישר, לא לפי רחובות. להוראות הליכה ברחוב, ול־Live View במכשירים תומכים, פתחו את גוגל מפות.</p>
+    <p class="note">המסלול במפה הוא לפי רחובות, והחץ מראה את הכיוון בקו ישר. בסוף בודקים תמיד שמספר התחנה בשלט תואם.</p>
   </div>`;
 }
 
@@ -948,11 +1036,12 @@ function walkHtml() {
 function drawWalk() {
   const stop = walkStop(S.active);
   if (!walking || S.view !== "walk" || !stop || !$("#walkFar")) return;
-  const { fix, heading, denied, noCompass } = walking;
+  const { heading, noCompass } = walking, { fix, denied } = gps;
   const good = !denied && fix && fix.accuracy <= 500;
   const to = good ? towards(fix, stop) : null;
   const fresh = good && Date.now() - fix.at <= 60000;
-  const near = fresh && to.metres <= 30 && fix.accuracy <= 50;
+  const leg = liveTrip().legs[S.active.leg], station = inStation(leg, stop); // a station is big, and roofs weaken the reading
+  const near = fresh && to.metres <= (station ? 120 : 30) && fix.accuracy <= (station ? 150 : 50);
   // An arrow looks certain, so it needs a new fix whose error is smaller than the way left.
   const sure = fresh && fix.accuracy < to.metres;
   const arrow = sure && !near && heading !== null;
@@ -961,47 +1050,131 @@ function drawWalk() {
     walking.turn = turnTo(walking.turn, to.bearing - heading);
     $("#arrow").style.transform = `rotate(${walking.turn}deg)`;
   }
-  write("#walkFar", near ? "אתה ליד התחנה" : to ? distanceText(to.metres) : "");
-  write("#walkUntil", untilText(S.active, S.active.legs[S.active.leg].depart));
+  const way = fresh ? drawWay(stop, fix) : null;
+  const other = fresh && !station && wrongStop(fix, stop, way?.stops ?? []);
+  const here = $("#arrived"), arrived = near && !other;
+  here.hidden = !arrived;
+  $("#map").hidden = !way || (arrived && station); // inside, a street route would lead back out
+  if (arrived) {
+    const { title, facts, how } = atStop(leg, stop);
+    const html = `<h2>${esc(title)}</h2><p class="facts">${facts.map((f) => `<b>${esc(f)}</b>`).join("")}</p><p>${clock(leg.depart)}, ${untilText(S.active, leg.depart)}</p>${how ? `<small>${esc(how)}</small>` : ""}`;
+    if (here.dataset.html !== html) { here.dataset.html = html; here.innerHTML = html; }
+  }
+  $("#wrongStop").hidden = !other;
+  write("#wrongStop", other ? `זו לא התחנה שלך. נראה שאתה ליד תחנה ${other.code}, והתחנה שלך היא ${stop.code}, במרחק ${distanceText(to.metres)}.` : "");
+  write("#walkStep", !near && way?.none ? "אין כאן מסלול רחובות אמין. לכו לפי המפה והחץ." : !near && way?.step ? `${way.step.metres > 15 ? `בעוד ${distanceText(way.step.metres)}: ` : ""}${way.step.text}` : "");
+  $("#walkStart").hidden = !(heading === null && noCompass && typeof window.DeviceOrientationEvent?.requestPermission === "function");
+  write("#walkFar", arrived ? "" : to ? distanceText(other ? to.metres : way?.left ?? to.metres) : "");
   write("#walkNote",
     denied ? "אין הרשאה למיקום. אפשר לאשר בהגדרות הדפדפן, או לנווט בגוגל מפות."
     : !navigator.geolocation ? "הדפדפן לא תומך במיקום."
     : !fix ? "מאתר אותך…"
     : !good ? "המיקום לא מדויק מספיק. צאו לשטח פתוח."
     : !fresh ? "אין מיקום עדכני. המרחק מהקריאה האחרונה."
-    : near ? (S.active.legs[S.active.leg].kind === "train" ? "בדקו ששם התחנה תואם." : "בדקו שמספר התחנה בשלט תואם.")
+    : other ? ""
+    : near ? ""
     : !sure ? `המיקום לא מדויק מספיק לחץ (±${Math.round(fix.accuracy)} מ׳).`
     : arrow ? `בקו ישר. החזיקו את הטלפון שטוח${fix.accuracy > 60 ? `, דיוק המיקום ±${Math.round(fix.accuracy)} מ׳` : ""}.`
     : noCompass ? `אין מצפן זמין. התחנה מ${side(to.bearing)} לך, בקו ישר.`
     : "מחפש מצפן…");
 }
 
+// The street route to the stop: asked once, and again only after really leaving it.
+let way = null;
+function drawWay(stop, fix) {
+  const key = `${stop.code}|${stop.lat}|${stop.lon}`, far = towards(fix, stop).metres;
+  if (way?.key !== key) way = { key, asked: 0, route: null, stops: [] };
+  const place = way.route && along(way.route.points, fix);
+  const lost = !place || place.off > 40 + fix.accuracy;
+  if (lost && fix.accuracy <= 100 && far <= 5000 && Date.now() - way.asked > (way.route ? 15000 : 30000)) {
+    const mine = way;
+    mine.asked = Date.now();
+    api("walk", { from: { lat: fix.lat, lon: fix.lon }, to: { lat: stop.lat, lon: stop.lon }, code: stop.code || "" })
+      .then((r) => { if (way === mine) { if (r.route) mine.route = r.route; mine.none = !r.route; mine.stops = r.stops; drawWalk(); } }, () => {});
+  }
+  drawMap($("#map"), { fix, stop, points: way.route && !lost ? way.route.points : null, next: place?.next });
+  return { none: way.none, stops: way.stops, left: place && !lost ? place.left : undefined, step: place && !lost ? nextStep(way.route.steps, place.done) : null };
+}
+
 function bindWalk() {
+  if (!walking && locationAllowed()) { startWalk(); return render(); }
+  $("#walkStart").hidden = Boolean(walking);
+  $("#walkDone")?.addEventListener("click", () => history.back());
   bindBack();
   $("#walkStart")?.addEventListener("click", () => { startWalk(); render(); });
   drawWalk();
-  watchLive();
 }
 
-// Live arrivals at the boarding stop, when the Ministry's live service is connected; otherwise nothing changes.
-let liveTimer = null;
-function watchLive() {
-  clearInterval(liveTimer);
-  const check = async () => {
-    const box = $("#walkLive"), t = S.active;
-    if (S.view !== "walk" || !box || !t) return clearInterval(liveTimer);
-    const leg = t.legs[t.leg], stop = walkStop(t);
-    if (!stop?.code) return;
-    let r = null;
-    try { r = await api("live", { stop: stop.code, line: leg.line || "" }); } catch { /* the timetable stands */ }
-    const text = liveText(r, leg.line);
-    const el = $("#walkLive");
-    if (!el) return;
-    el.hidden = !text;
-    if (text && el.textContent !== text) el.textContent = text;
-  };
-  check();
-  liveTimer = setInterval(check, 30000);
+/* ---------- live times ---------- */
+// One question at a time about the next stop, every 30 seconds while the site is on screen.
+const LIVE_EVERY = 30000, LIVE_AHEAD = 3600;
+const live = { key: null, asked: 0, answer: null };
+const liveKey = (t) => `${tripId(t)}:${t.leg}:${t.aboard}`;
+// The start of the trip's service day in milliseconds, whole so that minutes never flicker.
+const midnight = (date) => Math.round((Date.now() / 1000 - serviceSeconds(date)) / 60) * 60000;
+function liveFound() {
+  const t = S.active;
+  if (!t) return { state: "none" };
+  const mine = t.aboard && phoneOnLine(t);
+  if (mine) return mine;
+  if (live.key !== liveKey(t)) return { state: "none" };
+  return compare(live.answer, liveTarget(t), midnight(t.date), Date.now());
+}
+const goodFix = () => (gps.watch !== null && gps.fix && Date.now() - gps.fix.at <= 60000 && gps.fix.accuracy <= 200 ? gps.fix : null);
+// On the current ride, judged by the phone: works for trains too. Null when it is not on this line now.
+function phoneOnLine(t) {
+  const leg = t.legs[t.leg], fix = leg && goodFix(), time = fix && locate(leg, fix, Date.now()).time;
+  return Number.isFinite(time) ? byPhone({ at: leg.arrive }, time, (fix.at - midnight(t.date)) / 1000, fix.at) : null;
+}
+// The alert that is due. A phone that is far from the stop is not told to get off there, whatever the timetable says.
+const FAR = 1500;
+function alertNow(t) {
+  const now = serviceSeconds(t.date), leg = t.legs[t.leg], fix = goodFix();
+  let shown = liveTrip();
+  if (leg && !t.aboard && fix && now > leg.depart && Number.isFinite(leg.stops[0].lat) && towards(fix, leg.stops[0]).metres > 300) {
+    const found = phoneOnLine(t); // riding, without having marked it
+    if (found) shown = { ...withLive({ ...t, aboard: true }, found), aboard: false };
+  }
+  const due = dueAlert(shown, now);
+  const off = due?.key === `${t.leg}:off` && leg.stops.at(-1);
+  return off && fix && Number.isFinite(off.lat) && towards(fix, off).metres > FAR ? null : due;
+}
+const liveTrip = () => S.active && withLive(S.active, liveFound());
+
+function liveHtml() {
+  const t = S.active, found = liveFound(), leg = t.legs[t.leg], shown = liveTrip(), missed = missedChange(shown);
+  return `<p class="live-line ${found.state}" id="liveLine">${sourceText(found, clock(t.aboard ? leg.arrive : leg.depart))}</p>
+      ${missed ? `<p class="live-warn">${SOURCE.estimate}: אפשר לפספס את ההמשך (${missed.line ? `קו ${esc(missed.line)}` : KINDS[missed.kind]} ב־${clock(missed.depart)}). כדאי לחפש מסלול חדש.</p>` : ""}`;
+}
+
+async function askLive(t, target, key) {
+  Object.assign(live, { asked: Date.now(), answer: live.key === key ? live.answer : null, key });
+  let answer = null;
+  try { answer = await api("live", { stop: target.stop, line: target.line, operator: target.operator, start: target.start, date: t.date }); } catch { /* the last answer goes stale by itself */ }
+  if (live.key === key && answer) live.answer = answer;
+}
+
+// Every second: the countdown is written in place, and the screen is drawn again only when a time or its source changed.
+let drawn = "";
+function liveTick() {
+  const t = S.active;
+  if (!t || document.hidden) return;
+  const target = liveTarget(t), key = liveKey(t);
+  const ahead = target ? target.at - serviceSeconds(t.date) : Infinity;
+  if (ahead < LIVE_AHEAD && ahead > -LIVE_AHEAD && (live.key !== key || Date.now() - live.asked >= LIVE_EVERY)) askLive(t, target, key);
+  if ((S.view !== "active" && S.view !== "walk") || !$("#stepUntil")) return;
+  const now = liveTrip(), leg = now.legs[now.leg];
+  write("#stepUntil", untilText(now, now.aboard ? leg.arrive : leg.depart));
+  const look = liveHtml() + clock(leg.depart) + clock(leg.arrive);
+  if (look !== drawn && redraw()) drawn = look;
+}
+// Draws again without losing the button in focus. A control that cannot be found again is left alone for now.
+function redraw() {
+  const focus = document.activeElement?.closest("#view button, #view a, #view input");
+  if (focus && !focus.id) return false;
+  render();
+  if (focus) document.getElementById(focus.id)?.focus({ preventScroll: true });
+  return true;
 }
 
 /* ---------- traveller and display ---------- */
@@ -1240,8 +1413,12 @@ navigator.serviceWorker?.register("/sw.js").catch(() => {});
 window.addEventListener("beforeinstallprompt", (event) => { event.preventDefault(); installPrompt = event; refresh("home", "active"); });
 window.addEventListener("appinstalled", () => { installPrompt = null; refresh("home", "active"); });
 // Alerts run on every screen and in a background tab, as far as the browser lets timers run.
-setInterval(checkAlerts, 1000);
-document.addEventListener("visibilitychange", checkAlerts);
+const tick = () => { keepGps(); liveTick(); checkAlerts(); };
+setInterval(tick, 1000);
+// Back in the app: everything that was frozen is asked again at once.
+const returned = () => { if (document.hidden) return; keepGps(true); if (Date.now() - live.asked > 10000) live.asked = 0; autoHere(); tick(); };
+document.addEventListener("visibilitychange", returned);
+window.addEventListener("pageshow", (e) => { if (e.persisted) returned(); });
 $("#alert button").addEventListener("click", hideAlert);
 // Sound is locked again after a reload; the next tap anywhere unlocks it.
 document.addEventListener("click", () => { if (S.alerts) { audio ??= new AudioContext(); audio.resume(); } });
@@ -1271,7 +1448,7 @@ $("#homeBtn").addEventListener("click", async () => {
 });
 $("#accountBtn").addEventListener("click", () => S.view !== "account" && go("account"));
 window.addEventListener("popstate", (e) => { S.view = e.state?.view ?? "home"; show(true); });
-setInterval(() => { if (S.view === "active" && document.visibilityState === "visible" && !document.activeElement?.closest("#view button")) render(); }, 30000);
+setInterval(() => { if (S.view === "active" && document.visibilityState === "visible") redraw(); }, 30000);
 
 const params = new URLSearchParams(location.search);
 const mailCode = params.get("mode") === "verifyEmail" ? params.get("code") : null;
@@ -1282,6 +1459,7 @@ else if (S.active && !history.state?.refreshed) S.view = "active"; // the logo l
 applyDisplay();
 history.replaceState({ view: S.view }, "", location.pathname);
 render();
+autoHere();
 
 account.googleEnabled().then((on) => { S.google = on; if (on) refresh("account"); });
 account.start({
