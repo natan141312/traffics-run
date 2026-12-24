@@ -56,3 +56,18 @@ export function wrongStop(fix, stop, others) {
   const near = others.map((s) => ({ ...s, metres: towards(fix, s).metres })).sort((a, b) => a.metres - b.metres)[0];
   return near && near.metres <= 25 && right - near.metres >= 15 ? near : null;
 }
+
+// Big stations: the official data gives one point for all platforms, so the way inside is by signs, not by an arrow.
+export const inStation = (leg, stop) => leg.kind === "train" || Boolean(stop.platform);
+
+// What to do once there: the exact platform, floor and line, as far as the data really says.
+export function atStop(leg, stop) {
+  const line = leg.kind === "train" ? `הרכבת לכיוון ${leg.headsign}` : `קו ${leg.line}${leg.headsign ? ` לכיוון ${leg.headsign}` : ""}`;
+  if (!inStation(leg, stop)) return { title: "אתה במקום הנכון, חכה כאן", facts: [stop.code && `תחנה ${stop.code}`, line].filter(Boolean), how: stop.code ? "ודא שזה המספר שעל השלט." : "" };
+  if (!stop.platform) return { title: "הגעת לתחנת הרכבת", facts: [line], how: "מספר הרציף לא מופיע בנתונים הרשמיים. הוא כתוב בשלט האלקטרוני שבכניסה." };
+  const floor = /קומה\s*(\d+)/.exec(stop.name)?.[1];
+  return {
+    title: `הגעת לתחנה. עכשיו ל${floor ? `קומה ${floor}, ` : ""}רציף ${stop.platform}`, facts: [floor && `קומה ${floor}`, `רציף ${stop.platform}`, line].filter(Boolean),
+    how: "אין מפה של פנים התחנה בנתונים הרשמיים, אז לכו לפי השלטים לרציף וחכו שם.",
+  };
+}

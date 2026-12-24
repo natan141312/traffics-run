@@ -107,3 +107,11 @@ When the context is about half full, or a phase ends: update this file, commit, 
 ## Address and business search (23.12)
 - `api/places` -> `server/geocode.mjs` -> Photon (OpenStreetMap, free, no key, fair use, no availability guarantee). Address endpoints cannot be saved or kept in recents (no stop id). Coordinates are accepted only inside Israel.
 - Google sign-in shows "The requested action is invalid" on hosts missing from Firebase authorized domains (seen: traffics-run-redesign.vercel.app).
+
+## Live times, own position and the way to the stop (24.12) — published on the owner's request
+- Order of truth for times: the phone on board, SIRI (off, no key), bus positions from Open Bus Stride (6 minutes at most), the timetable. Rule from the owner: equal to the timetable keeps it, different shows the source. See README.
+- The get-off alert follows the same order. A phone more than 1.5 km from the stop is never told to get off there.
+- "המיקום שלי" is read again at every search older than a minute, and the watch restarts on every return to the app. Allowed once (`tr:loc`), it starts by itself in an active trip. iPhone may still ask again: that is Safari's decision.
+- Walk screen: street route and map, wrong-stop warning, and on arrival the floor, platform and line. The official data has one point per station and no train platforms, so there is no indoor route.
+- After every schedule refresh run `node tools/build_refs.mjs`, or new lines will have no live time (about 9% of lines have none already).
+- Not checked: a real phone, compass, and long background on iPhone.

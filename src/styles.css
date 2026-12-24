@@ -237,6 +237,12 @@ details time{color:var(--soft)}
 .map .goal-dot{fill:#fff}
 .map .me{fill:#1769e0;stroke:#fff;stroke-width:3}
 .map a{position:absolute;right:0;bottom:0;padding:1px 6px;background:#fffc;color:#223;font-size:.72rem}
+.arrived{padding:14px 16px;border-radius:16px;background:var(--go);color:#062013;display:grid;gap:8px;text-align:center}
+.arrived[hidden]{display:none}
+.arrived h2{font-size:1.3rem}
+.arrived .facts{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.arrived .facts b{padding:3px 10px;border-radius:10px;background:#fff;color:#062013}
+.walk-far:empty{display:none}
 .walk-step{font-size:1.15rem;font-weight:700;text-align:center}
 .walk-step:empty{display:none}
 .wrong-stop{padding:10px 14px;border-radius:14px;background:#b3261e;color:#fff;font-weight:700}

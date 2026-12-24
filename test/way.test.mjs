@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { toRoute, walkRoute, stopsAround } from "../server/walk.mjs";
-import { along, nextStep, wrongStop } from "../src/walk.js";
+import { along, atStop, nextStep, wrongStop } from "../src/walk.js";
 import { fit, pixel, tiles } from "../src/map.js";
 import { loadNet } from "../engine/service.mjs";
 import { access } from "../engine/plan.mjs";
@@ -56,4 +56,13 @@ test("a stop far from the others of its name costs the walk to it", () => {
   const costs = place.stops.map((s) => access(net, { place }, "moovit").get(s)).sort((a, b) => a - b);
   assert.equal(costs[0], 0);
   assert.ok(costs.at(-1) > 1200, "1.6 km is not a zero-minute walk");
+});
+
+test("on arrival: wait here at a street stop, the floor and platform in a station, and no invented train platform", () => {
+  const bus = { kind: "bus", line: "959", headsign: "טבריה" };
+  assert.deepEqual(atStop(bus, { name: "הרצל", code: "123", platform: "" }).facts, ["תחנה 123", "קו 959 לכיוון טבריה"]);
+  const inside = atStop(bus, { name: "ת. מרכזית ירושלים קומה 3/רציפים", code: "4170", platform: "20" });
+  assert.equal(inside.title, "הגעת לתחנה. עכשיו לקומה 3, רציף 20");
+  assert.match(inside.how, /אין מפה של פנים התחנה/);
+  assert.match(atStop({ kind: "train", headsign: "נהריה" }, { name: "בנימינה", platform: "" }).how, /לא מופיע בנתונים/);
 });

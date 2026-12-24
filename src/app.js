@@ -1,6 +1,6 @@
 import { art, emptyArt, icons } from "./icons.js";
 import { locate } from "./gps.js";
-import { along, compassHeading, distanceText, mapsLink, nextStep, side, towards, turnTo, wrongStop } from "./walk.js";
+import { along, atStop, compassHeading, distanceText, inStation, mapsLink, nextStep, side, towards, turnTo, wrongStop } from "./walk.js";
 import { drawMap } from "./map.js";
 import * as account from "./account.js";
 import { dueAlert, shareText } from "./alerts.js";
@@ -940,6 +940,7 @@ function walkHtml() {
       <p class="step-line">${lineChip(leg)}<span>יוצא ב־${clock(leg.depart)}, <span id="stepUntil">${untilText(t, leg.depart)}</span></span></p>
       ${liveHtml()}
     </section>
+    <section class="arrived" id="arrived" role="status" hidden></section>
     <p class="wrong-stop" id="wrongStop" role="alert" hidden></p>
     <div class="map" id="map" hidden></div>
     <p class="walk-step" id="walkStep"></p>
@@ -962,7 +963,8 @@ function drawWalk() {
   const good = !denied && fix && fix.accuracy <= 500;
   const to = good ? towards(fix, stop) : null;
   const fresh = good && Date.now() - fix.at <= 60000;
-  const near = fresh && to.metres <= 30 && fix.accuracy <= 50;
+  const leg = liveTrip().legs[S.active.leg], station = inStation(leg, stop); // a station is big, and roofs weaken the reading
+  const near = fresh && to.metres <= (station ? 120 : 30) && fix.accuracy <= (station ? 150 : 50);
   // An arrow looks certain, so it needs a new fix whose error is smaller than the way left.
   const sure = fresh && fix.accuracy < to.metres;
   const arrow = sure && !near && heading !== null;
@@ -972,12 +974,20 @@ function drawWalk() {
     $("#arrow").style.transform = `rotate(${walking.turn}deg)`;
   }
   const way = fresh ? drawWay(stop, fix) : null;
-  const other = fresh && wrongStop(fix, stop, way?.stops ?? []);
+  const other = fresh && !station && wrongStop(fix, stop, way?.stops ?? []);
+  const here = $("#arrived"), arrived = near && !other;
+  here.hidden = !arrived;
+  $("#map").hidden = !way || (arrived && station); // inside, a street route would lead back out
+  if (arrived) {
+    const { title, facts, how } = atStop(leg, stop);
+    const html = `<h2>${esc(title)}</h2><p class="facts">${facts.map((f) => `<b>${esc(f)}</b>`).join("")}</p><p>${clock(leg.depart)}, ${untilText(S.active, leg.depart)}</p>${how ? `<small>${esc(how)}</small>` : ""}`;
+    if (here.dataset.html !== html) { here.dataset.html = html; here.innerHTML = html; }
+  }
   $("#wrongStop").hidden = !other;
   write("#wrongStop", other ? `זו לא התחנה שלך. נראה שאתה ליד תחנה ${other.code}, והתחנה שלך היא ${stop.code}, במרחק ${distanceText(to.metres)}.` : "");
   write("#walkStep", !near && way?.none ? "אין כאן מסלול רחובות אמין. לכו לפי המפה והחץ." : !near && way?.step ? `${way.step.metres > 15 ? `בעוד ${distanceText(way.step.metres)}: ` : ""}${way.step.text}` : "");
   $("#walkStart").hidden = !(heading === null && noCompass && typeof window.DeviceOrientationEvent?.requestPermission === "function");
-  write("#walkFar", near && !other ? "אתה ליד התחנה" : to ? distanceText(other ? to.metres : way?.left ?? to.metres) : "");
+  write("#walkFar", arrived ? "" : to ? distanceText(other ? to.metres : way?.left ?? to.metres) : "");
   write("#walkNote",
     denied ? "אין הרשאה למיקום. אפשר לאשר בהגדרות הדפדפן, או לנווט בגוגל מפות."
     : !navigator.geolocation ? "הדפדפן לא תומך במיקום."
@@ -985,7 +995,7 @@ function drawWalk() {
     : !good ? "המיקום לא מדויק מספיק. צאו לשטח פתוח."
     : !fresh ? "אין מיקום עדכני. המרחק מהקריאה האחרונה."
     : other ? ""
-    : near ? (S.active.legs[S.active.leg].kind === "train" ? "בדקו ששם התחנה תואם." : "בדקו שמספר התחנה בשלט תואם.")
+    : near ? ""
     : !sure ? `המיקום לא מדויק מספיק לחץ (±${Math.round(fix.accuracy)} מ׳).`
     : arrow ? `בקו ישר. החזיקו את הטלפון שטוח${fix.accuracy > 60 ? `, דיוק המיקום ±${Math.round(fix.accuracy)} מ׳` : ""}.`
     : noCompass ? `אין מצפן זמין. התחנה מ${side(to.bearing)} לך, בקו ישר.`
