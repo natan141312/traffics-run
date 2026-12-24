@@ -5,6 +5,7 @@ import * as account from "./account.js";
 import { dueAlert, shareText } from "./alerts.js";
 import { reasons } from "./why.js";
 import { swipeToDelete, withoutIndex } from "./swipe.js";
+import { liveText } from "./live.js";
 
 const MODES = {
   moovit: { label: "מוביט", icon: "bus", what: "אוטובוסים", none: "לא נמצא מסלול באוטובוס בלבד." },
@@ -868,6 +869,7 @@ function walkHtml() {
       <h2>${where(leg, stop)}</h2>
       <p>${stopNo(stop)}${platform(stop) ? `<b class="plat">${platform(stop)}</b>` : ""}</p>
       <p class="step-line">${lineChip(leg)}<span>יוצא ב־${clock(leg.depart)}, <span id="walkUntil">${untilText(t, leg.depart)}</span> (לפי הלוח)</span></p>
+      <p class="live-line" id="walkLive" role="status" hidden></p>
     </section>
     ${walking ? `<div class="compass" id="compass" hidden><span id="arrow" aria-hidden="true"><svg viewBox="0 0 100 100"><path d="M50 6 84 88 50 70 16 88Z"/></svg></span></div>
     <p class="walk-far" id="walkFar"></p>`
@@ -914,6 +916,28 @@ function bindWalk() {
   bindBack();
   $("#walkStart")?.addEventListener("click", () => { startWalk(); render(); });
   drawWalk();
+  watchLive();
+}
+
+// Live arrivals at the boarding stop, when the Ministry's live service is connected; otherwise nothing changes.
+let liveTimer = null;
+function watchLive() {
+  clearInterval(liveTimer);
+  const check = async () => {
+    const box = $("#walkLive"), t = S.active;
+    if (S.view !== "walk" || !box || !t) return clearInterval(liveTimer);
+    const leg = t.legs[t.leg], stop = walkStop(t);
+    if (!stop?.code) return;
+    let r = null;
+    try { r = await api("live", { stop: stop.code, line: leg.line || "" }); } catch { /* the timetable stands */ }
+    const text = liveText(r, leg.line);
+    const el = $("#walkLive");
+    if (!el) return;
+    el.hidden = !text;
+    if (text && el.textContent !== text) el.textContent = text;
+  };
+  check();
+  liveTimer = setInterval(check, 30000);
 }
 
 /* ---------- traveller and display ---------- */

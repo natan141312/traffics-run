@@ -6,7 +6,7 @@ import { extname, join, normalize } from "node:path";
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp", ".ico": "image/x-icon", ".webmanifest": "application/manifest+json" };
 createServer(async (req, res) => {
   const path = new URL(req.url, "http://localhost").pathname;
-  if (path === "/api/plan" || path === "/api/stops" || path === "/api/places") {
+  if (path === "/api/plan" || path === "/api/stops" || path === "/api/places" || path === "/api/live") {
     let body = "";
     for await (const chunk of req) body += chunk;
     req.body = body ? JSON.parse(body) : {};
