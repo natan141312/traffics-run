@@ -25,6 +25,9 @@
 html:not([data-theme=night]) .night-only,[data-theme=night] .day-only{display:none!important}
 [data-theme=night] .top{background:var(--panel)}
 *{box-sizing:border-box}
+/* Owner's choice: scrolling works everywhere, but no scrollbar is drawn. The second rule is for older Safari. */
+*{scrollbar-width:none}
+*::-webkit-scrollbar{display:none}
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%;background:var(--card)}
 [data-theme=night]{background:var(--panel)}
