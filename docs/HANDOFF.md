@@ -121,3 +121,7 @@ When the context is about half full, or a phase ends: update this file, commit, 
 - The walking card shows an estimate; a tap asks `api/walk` for the street route and map.
 - `src/places.js` (tested): home, work and other places. On this device only: guests until the site is closed, signed in under `tr:places:<uid>`. Not synced between devices: that needs a Firestore rule. Recent searches now keep addresses too, never the person's own position.
 - Not checked: a real phone, a real signed-in account.
+
+## Photo of the stop sign (24.12, evening) — branch feat/stop-photo, not published
+- `src/sign.js` reads the number with Tesseract (Apache-2.0, bundled in `src/vendor/ocr`, about 7 MB, loaded on the first photo only). The photo stays on the phone.
+- `checkSign` compares the number with the trip's stop, the stops around it, and the position. Checked on made-up signs only, not on photos of real ones.

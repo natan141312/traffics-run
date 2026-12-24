@@ -1,5 +1,6 @@
 import { art, emptyArt, icons } from "./icons.js";
 import { locate } from "./gps.js";
+import { checkSign, readSign } from "./sign.js";
 import { along, atStop, compassHeading, distanceText, inStation, mapsLink, nextStep, side, towards, turnTo, walkLink, wrongStop } from "./walk.js";
 import { drawMap } from "./map.js";
 import * as account from "./account.js";
@@ -653,7 +654,7 @@ function activeHtml() {
       ${liveHtml()}
       <div class="step-line">${lineChip(leg)}<span>${t.aboard ? `${rides === 1 ? "תחנה אחת" : `${rides} תחנות`} מהעלייה` : leg.headsign ? `לכיוון ${esc(leg.headsign)}` : ""}</span>${platform(stop) ? `<b class="plat">${platform(stop)}</b>` : ""}</div>
       ${!t.aboard && walk >= 60 ? `<p class="hint">${icons.walk}${minutes(walk)} דק׳ הליכה עד התחנה</p>` : ""}
-      ${walkStop(t) ? `<button type="button" class="ghost-btn" id="walkBtn">${icons.walk}לך לתחנה</button>` : ""}
+      ${walkStop(t) ? `<button type="button" class="ghost-btn" id="walkBtn">${icons.walk}לך לתחנה</button>${signHtml(t, stop)}` : ""}
       ${t.aboard && rides > 1 ? `<p class="hint">התחנה שלפני: ${esc(leg.stops.at(-2).name)}</p>` : ""}
     </section>
     ${explain(t.aboard ? "כשירדת, לוחצים ״ירדתי״ ועוברים לצעד הבא." : "כשעלית, לוחצים ״עליתי״. המסך מראה רק את הצעד הבא.")}
@@ -951,6 +952,7 @@ function bindActive() {
     $(".live-rail")?.scrollIntoView({ block: "center", behavior: "smooth" });
   });
   $("#alertsBtn")?.addEventListener("click", enableAlerts);
+  $("#signBtn")?.addEventListener("click", () => camera.click());
   $("#walkBtn")?.addEventListener("click", () => { startWalk(); go("walk"); });
   $("#gpsBtn")?.addEventListener("click", () => { if (gps.watch === null) startGps(); else { stopGps(); allowLocation(false); } render(); $("#gpsBtn")?.focus(); });
   requestAnimationFrame(() => $("#veh")?.classList.add("glide"));
@@ -1006,6 +1008,29 @@ function stopWalk() {
   walking = null;
 }
 
+// A photo of the sign, to be sure this is the stop. The answer belongs to this stop only.
+const sign = { key: null, busy: false, result: null };
+const camera = Object.assign(document.createElement("input"), { type: "file", accept: "image/*" });
+camera.setAttribute("capture", "environment");
+const signKey = (t) => `${tripId(t)}:${t.leg}`;
+const signHtml = (t, stop) => (!stop.code ? "" : `<button type="button" class="ghost-btn" id="signBtn" ${sign.busy ? "disabled" : ""}>${sign.busy ? "קורא את השלט…" : "צילום שלט התחנה"}</button>
+    ${sign.result && sign.key === signKey(t) ? `<p class="sign-result ${sign.result.ok === true ? "yes" : sign.result.ok === false ? "no" : ""}" role="status">${esc(sign.result.text)}</p>` : ""}`);
+camera.addEventListener("change", async () => {
+  const file = camera.files[0], t = S.active, stop = walkStop(t);
+  camera.value = "";
+  if (!file || !stop) return;
+  Object.assign(sign, { key: signKey(t), busy: true, result: null });
+  render();
+  try {
+    if (!way || way.key !== wayKey(stop)) way = { key: wayKey(stop), asked: 0, route: null, stops: [] };
+    if (!way.stops.length) way.stops = await api("walk", { from: { lat: stop.lat, lon: stop.lon }, to: { lat: stop.lat, lon: stop.lon }, code: stop.code }).then((r) => r.stops, () => []);
+    const around = way.stops, numbers = await readSign(file, [stop.code, ...around.map((s) => s.code)]);
+    sign.result = checkSign({ numbers, stop, around, fix: goodFix() });
+  } catch { sign.result = { ok: null, text: "לא הצלחנו לקרוא את הצילום. בדוק את החיבור ונסה שוב." }; }
+  sign.busy = false;
+  if (S.view === "walk" || S.view === "active") render();
+});
+
 function walkHtml() {
   const t = liveTrip(), leg = t.legs[t.leg], stop = walkStop(t);
   return `
@@ -1026,6 +1051,7 @@ function walkHtml() {
     : ""}
     <button type="button" class="${walking ? "ghost-btn" : "primary"}" id="walkStart" hidden>${walking ? "הפעלת מצפן" : "הפעלת מצפן ומיקום"}</button>
     ${walking ? '<button type="button" class="primary" id="walkDone">הגעתי, לנסיעה הפעילה</button>' : ""}
+    ${signHtml(t, stop)}
     <a class="ghost-btn" target="_blank" rel="noopener" href="${esc(mapsLink(stop))}">נווט בגוגל מפות</a>
     ${walking ? '<p class="walk-note" id="walkNote" role="status"></p>' : ""}
     <p class="note">המסלול במפה הוא לפי רחובות, והחץ מראה את הכיוון בקו ישר. בסוף בודקים תמיד שמספר התחנה בשלט תואם.</p>
@@ -1081,8 +1107,9 @@ function drawWalk() {
 
 // The street route to the stop: asked once, and again only after really leaving it.
 let way = null;
+const wayKey = (stop) => `${stop.code}|${stop.lat}|${stop.lon}`;
 function drawWay(stop, fix) {
-  const key = `${stop.code}|${stop.lat}|${stop.lon}`, far = towards(fix, stop).metres;
+  const key = wayKey(stop), far = towards(fix, stop).metres;
   if (way?.key !== key) way = { key, asked: 0, route: null, stops: [] };
   const place = way.route && along(way.route.points, fix);
   const lost = !place || place.off > 40 + fix.accuracy;
@@ -1101,6 +1128,7 @@ function bindWalk() {
   $("#walkStart").hidden = Boolean(walking);
   $("#walkDone")?.addEventListener("click", () => history.back());
   bindBack();
+  $("#signBtn")?.addEventListener("click", () => camera.click());
   $("#walkStart")?.addEventListener("click", () => { startWalk(); render(); });
   drawWalk();
 }

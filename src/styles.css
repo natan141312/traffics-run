@@ -246,6 +246,9 @@ details time{color:var(--soft)}
 .walk-step{font-size:1.15rem;font-weight:700;text-align:center}
 .walk-step:empty{display:none}
 .wrong-stop{padding:10px 14px;border-radius:14px;background:#b3261e;color:#fff;font-weight:700}
+.sign-result{padding:10px 14px;border-radius:14px;border:1px solid var(--edge);font-weight:700}
+.sign-result.yes{background:var(--go);color:#062013}
+.sign-result.no{background:#b3261e;color:#fff}
 .wrong-stop[hidden]{display:none}
 .compass{width:96px;aspect-ratio:1;margin:0 auto;border-radius:50%;border:2px solid var(--edge);background:var(--card);display:grid;place-items:center}
 .compass[hidden]{display:none}
