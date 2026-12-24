@@ -5,6 +5,7 @@ import * as account from "./account.js";
 import { dueAlert, shareText } from "./alerts.js";
 import { reasons } from "./why.js";
 import { boardScreens } from "./board.js";
+import { swipeToDelete, withoutIndex } from "./swipe.js";
 
 const MODES = {
   moovit: { label: "מוביט", icon: "bus", what: "אוטובוסים", none: "לא נמצא מסלול באוטובוס בלבד." },
@@ -127,7 +128,8 @@ const savedList = () => S.routes.map((r) => `
 function homeHtml() {
   const saved = savedList();
   const recent = S.recent.map((r, i) => `
-    <li><button type="button" class="trip-link" data-recent="${i}"><b>${esc(r.to.label)}</b><span>מ־${esc(r.from.label)}</span></button></li>`).join("");
+    <li class="swipe" data-row="${i}"><span class="swipe-under" aria-hidden="true">${icons.close}מחיקה</span><div class="swipe-row"><button type="button" class="trip-link" data-recent="${i}"><b>${esc(r.to.label)}</b><span>מ־${esc(r.from.label)}</span></button>
+    <button type="button" class="icon-btn" data-forget="${i}" aria-label="מחיקת החיפוש ל${esc(r.to.label)}">${icons.close}</button></div></li>`).join("");
   return `
   <section class="search">
     <h1>לאן נוסעים?</h1>
@@ -154,7 +156,7 @@ function homeHtml() {
     ${!installed() || !S.alerts ? alertsHtml() : ""}
     ${guestNote()}
     ${saved ? `<section><h2>המסלולים שלי</h2><ul class="links">${saved}</ul></section>` : ""}
-    ${recent ? `<section><h2>חיפושים אחרונים</h2><ul class="links">${recent}</ul></section>` : ""}
+    ${recent ? `<section><h2>חיפושים אחרונים</h2><ul class="links">${recent}</ul><p class="note swipe-hint">החלקה ימינה מוחקת חיפוש.</p></section>` : ""}
     ${!saved && !recent ? `
     <section class="legend"><h2>ככה נראה מסלול</h2>
       ${railHtml([
@@ -192,6 +194,14 @@ function bindHome() {
     S.when = null;
     runSearch();
   }));
+  const forget = (i) => {
+    S.recent = withoutIndex(S.recent, i);
+    store.set("tr:recent", S.recent);
+    render();
+    toast("החיפוש נמחק.");
+  };
+  view.querySelectorAll("[data-forget]").forEach((b) => b.addEventListener("click", () => forget(b.dataset.forget)));
+  view.querySelectorAll("li.swipe").forEach((li) => swipeToDelete(li.querySelector(".swipe-row"), () => forget(li.dataset.row)));
   bindSaved();
 }
 function bindSaved() {

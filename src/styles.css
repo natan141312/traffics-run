@@ -103,6 +103,16 @@ main{flex:1;outline:none;width:100%}
 .trip-link{flex:1;min-width:0;min-height:62px;padding:9px 16px;text-align:start}
 .trip-link b,.trip-link span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .trip-link span{color:var(--soft);font-size:.9rem}
+.links li.swipe{position:relative;overflow:hidden;padding:0}
+.links li.swipe:first-child{border-radius:16px 16px 0 0}.links li.swipe:last-child{border-radius:0 0 16px 16px}.links li.swipe:only-child{border-radius:16px}
+.swipe-under{position:absolute;inset:0;display:flex;align-items:center;gap:6px;padding-inline-end:18px;justify-content:flex-end;background:var(--stop);color:var(--card);font-weight:700;opacity:0}
+.links li.swipe.open .swipe-under{opacity:1}
+.swipe-under svg{width:18px;height:18px}
+.swipe-row{position:relative;display:flex;align-items:center;flex:1;min-width:0;padding-inline-end:6px;background:var(--card);touch-action:pan-y;transition:transform .18s ease-out}
+.swipe-row.dragging{transition:none}
+.swipe-row.leaving{opacity:.6}
+.swipe-hint{margin-top:6px}
+@media (prefers-reduced-motion:reduce){.swipe-row{transition:none}}
 
 /* the line language */
 .seg{display:block;height:8px;border-radius:2px;min-width:12px;flex:1 1 0;background:var(--ln)}
