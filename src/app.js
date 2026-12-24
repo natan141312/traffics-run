@@ -4,7 +4,7 @@ import { compassHeading, distanceText, mapsLink, side, towards, turnTo } from ".
 import * as account from "./account.js";
 import { dueAlert, shareText } from "./alerts.js";
 import { reasons } from "./why.js";
-import { swipeToDelete, withoutIndex } from "./swipe.js";
+import { swipeRow, swipeToDelete, withoutIndex } from "./swipe.js";
 
 const MODES = {
   moovit: { label: "מוביט", icon: "bus", what: "אוטובוסים", none: "לא נמצא מסלול באוטובוס בלבד." },
@@ -126,9 +126,8 @@ const savedList = () => S.routes.map((r) => `
 
 function homeHtml() {
   const saved = savedList();
-  const recent = S.recent.map((r, i) => `
-    <li class="swipe" data-row="${i}"><span class="swipe-under" aria-hidden="true">${icons.close}מחיקה</span><div class="swipe-row"><button type="button" class="trip-link" data-recent="${i}"><b>${esc(r.to.label)}</b><span>מ־${esc(r.from.label)}</span></button>
-    <button type="button" class="icon-btn" data-forget="${i}" aria-label="מחיקת החיפוש ל${esc(r.to.label)}">${icons.close}</button></div></li>`).join("");
+  const recent = S.recent.map((r, i) => swipeRow(i, `<button type="button" class="trip-link" data-recent="${i}"><b>${esc(r.to.label)}</b><span>מ־${esc(r.from.label)}</span></button>
+    <button type="button" class="icon-btn" data-forget="${i}" aria-label="מחיקת החיפוש ל${esc(r.to.label)}">${icons.close}</button>`)).join("");
   return `
   <section class="search">
     <h1>לאן נוסעים?</h1>

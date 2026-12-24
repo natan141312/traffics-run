@@ -1,6 +1,12 @@
 // Swipe a row to the right to delete it, the way an RTL (Hebrew) iPhone list deletes.
 // The decision is a pure function so it can be tested without a browser.
 
+import { icons } from "./icons.js";
+
+// One row that slides. The red tab with the arrow marks, before any touch, that it can be pulled right.
+export const swipeRow = (i, inner) => `
+    <li class="swipe" data-row="${i}"><span class="swipe-under" aria-hidden="true">${icons.close}מחיקה</span><div class="swipe-row">${inner}<span class="swipe-grip" aria-hidden="true">${icons.back}</span></div></li>`;
+
 // A swipe deletes when the finger went right far enough and mostly sideways (not a scroll).
 export function swipeDecision(dx, dy, width = 360) {
   const far = Math.max(80, width * 0.35);

@@ -107,7 +107,9 @@ main{flex:1;outline:none;width:100%}
 .swipe-under{position:absolute;inset:0;display:flex;align-items:center;gap:6px;padding-inline-end:18px;justify-content:flex-end;background:var(--stop);color:var(--card);font-weight:700;opacity:0}
 .links li.swipe.open .swipe-under{opacity:1}
 .swipe-under svg{width:18px;height:18px}
-.swipe-row{position:relative;display:flex;align-items:center;flex:1;min-width:0;padding-inline-end:6px;background:var(--card);touch-action:pan-y;transition:transform .18s ease-out}
+.swipe-row{position:relative;display:flex;align-items:center;flex:1;min-width:0;padding-inline-end:26px;background:var(--card);touch-action:pan-y;transition:transform .18s ease-out}
+.swipe-grip{position:absolute;inset-block:0;inset-inline-end:0;width:20px;display:grid;place-items:center;background:var(--stop);color:var(--card);pointer-events:none}
+.swipe-grip svg{width:16px;height:16px}
 .swipe-row.dragging{transition:none}
 .swipe-row.leaving{opacity:.6}
 .swipe-hint{margin-top:6px}

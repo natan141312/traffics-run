@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { dragOffset, swipeDecision, withoutIndex } from "../src/swipe.js";
+import { readFile } from "node:fs/promises";
+import { dragOffset, swipeDecision, swipeRow, withoutIndex } from "../src/swipe.js";
 
 test("a long swipe to the right deletes", () => {
   assert.equal(swipeDecision(200, 10, 360), "delete");
@@ -30,4 +31,17 @@ test("deleting one search keeps the others in order", () => {
   assert.deepEqual(withoutIndex(list, "1"), [{ to: "א" }, { to: "ג" }]);
   assert.deepEqual(withoutIndex(list, 5), list);
   assert.equal(list.length, 3, "the stored list is not changed in place");
+});
+
+test("every row that slides shows a marker, hidden from screen readers", () => {
+  const html = swipeRow(3, "<b>שורה</b>");
+  assert.match(html, /<li class="swipe" data-row="3">/);
+  assert.match(html, /<div class="swipe-row"><b>שורה<\/b><span class="swipe-grip" aria-hidden="true"><svg/);
+});
+
+test("the marker has a size and a color, so it cannot render as an empty gap", async () => {
+  const css = await readFile(new URL("../src/styles.css", import.meta.url), "utf8");
+  const rule = css.match(/\.swipe-grip\{([^}]*)\}/)?.[1] ?? "";
+  assert.match(rule, /width:\d+px/);
+  assert.match(rule, /background:var\(--stop\)/);
 });
