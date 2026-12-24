@@ -589,6 +589,11 @@ html[data-display=big]{font-size:118%}
 @keyframes cross{from{right:0}to{right:calc(100% - 140px)}}
 @media (prefers-reduced-motion:reduce){.splash{display:none}}
 [data-display=quick] .splash{display:none}
+/* the logo was tapped: the opening screen covers the app until the page loads again and plays it from the start */
+.splash.again{animation:splash-in .2s ease both}
+.splash.again .road .walker{animation:walk .7s step-end infinite;right:0}
+.splash.again .road .walker.still{animation:none}
+@keyframes splash-in{from{opacity:0}}
 
 /* a chosen photo travels as it is: round, not mirrored, no walking frames */
 .road .walker.still{background-size:cover;background-position:center;background-color:#fff;border:3px solid var(--brand);border-radius:50%;scale:1;animation:travel 2.4s linear infinite;aspect-ratio:1}

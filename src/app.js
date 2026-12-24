@@ -1338,7 +1338,26 @@ $("#tabs").addEventListener("click", (e) => {
   const mode = e.target.closest("button")?.dataset.mode;
   if (mode === "active") { if (S.view !== "active") go("active"); } else if (mode) setMode(mode);
 });
-$("#homeBtn").addEventListener("click", () => go("home"));
+// An app opened from the home screen has no refresh of its own, so the logo is it: opening screen, fresh page, search screen.
+let refreshing = false;
+$("#homeBtn").addEventListener("click", async () => {
+  if (refreshing) return;
+  refreshing = true;
+  const splash = $(".splash");
+  splash.classList.add("again");
+  const covered = new Promise((done) => setTimeout(done, 350));
+  // Without a connection a reload would leave an error page instead of the app, so check first.
+  const online = await fetch("/", { cache: "no-store", signal: AbortSignal.timeout(5000) }).then((res) => res.ok, () => false);
+  await covered;
+  if (online) {
+    history[S.view === "home" ? "replaceState" : "pushState"]({ view: "home", refreshed: true }, "");
+    return location.reload();
+  }
+  if (S.view !== "home") go("home");
+  splash.classList.remove("again");
+  refreshing = false;
+  toast("אין חיבור כרגע, אז לא רעננו. נסה שוב כשיש קליטה.");
+});
 $("#accountBtn").addEventListener("click", () => S.view !== "account" && go("account"));
 window.addEventListener("popstate", (e) => { S.view = e.state?.view ?? "home"; show(true); });
 setInterval(() => { if (S.view === "active" && document.visibilityState === "visible") redraw(); }, 30000);
@@ -1348,7 +1367,7 @@ const mailCode = params.get("mode") === "verifyEmail" ? params.get("code") : nul
 const fromEmail = params.get("from") === "email";
 if (mailCode) S.view = "account";
 else if (fromEmail) { S.view = "account"; toast("חזרת מהמייל. אם אימתת, אפשר להתחבר."); }
-else if (S.active) S.view = "active";
+else if (S.active && !history.state?.refreshed) S.view = "active"; // the logo leads to the search screen, also during a trip
 applyDisplay();
 history.replaceState({ view: S.view }, "", location.pathname);
 render();
