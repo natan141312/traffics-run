@@ -220,6 +220,8 @@ details time{color:var(--soft)}
 .walk-stop .stop-no{font-size:1.2rem}
 .walk-stop .step-line{font-size:.92rem;gap:4px 8px}
 .walk-stop .plat{margin:0}
+.live-line{color:var(--go);font-weight:700;font-size:.95rem}
+.live-line::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--go);margin-inline-end:6px;vertical-align:middle}
 .compass{width:136px;aspect-ratio:1;margin:0 auto;border-radius:50%;border:2px solid var(--edge);background:var(--card);display:grid;place-items:center}
 .compass[hidden]{display:none}
 .compass span{width:90px;transition:transform .25s linear}
