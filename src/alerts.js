@@ -1,5 +1,7 @@
 // Alerts before boarding, changing and getting off, and the trip as a message to share.
-// Times are seconds from the start of the service day (they can pass 24:00) and come from the timetable only.
+// Times are seconds from the start of the service day (they can pass 24:00). They come from the timetable, or from a live source when leg.source says so.
+
+import { SOURCE } from "./live.js";
 
 const LEAD = { board: 5 * 60, off: 3 * 60 };
 const HERE = "המיקום שלי";
@@ -29,7 +31,7 @@ export function dueAlert(t, now) {
         found = {
           key: `${i}:board`, type: "board", at: leg.depart,
           title: `${inMinutes(leg.depart, now)} עולים ל${lineName(leg)}`,
-          body: `${place(leg, leg.stops[0])}, ב־${hhmm(leg.depart)} לפי הלוח`,
+          body: `${place(leg, leg.stops[0])}, ב־${hhmm(leg.depart)} ${SOURCE[leg.source?.board ?? "plan"]}`,
         };
       }
     }
@@ -39,7 +41,7 @@ export function dueAlert(t, now) {
       found = {
         key: `${i}:off`, type: next ? "change" : "alight", at: leg.arrive,
         title: `${inMinutes(leg.arrive, now)} ${next ? "מחליפים" : "יורדים"}`,
-        body: `ב${place(leg, leg.stops.at(-1))}, ב־${hhmm(leg.arrive)} לפי הלוח.${then}${unmarked}`,
+        body: `ב${place(leg, leg.stops.at(-1))}, ב־${hhmm(leg.arrive)} ${SOURCE[leg.source?.off ?? "plan"]}.${then}${unmarked}`,
       };
     }
   }

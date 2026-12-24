@@ -22,7 +22,13 @@ export function access(net, end, mode) {
   const add = (s, sec) => { if (sec < (out.get(s) ?? INF)) out.set(s, sec); };
   const radius = mode === "train" ? 1500 : end.place ? WALK_RADIUS : 800;
   if (end.place) {
-    for (const s of end.place.stops) add(s, 0);
+    // One name can cover stops far apart (up to kilometres, at a junction). The walk to those is real and has to be counted,
+    // from the busiest stop of the name. Close ones, such as the two sides of a street, stay at zero.
+    const main = end.place.stops.reduce((a, b) => (net.stopWeight[b] > net.stopWeight[a] ? b : a));
+    for (const s of end.place.stops) {
+      const m = metres(net.lat[main], net.lon[main], net.lat[s], net.lon[s]);
+      add(s, m > 150 ? walkSeconds(m) : 0);
+    }
     for (const s of end.place.stops) {
       for (const [t, m] of stopsWithin(net, net.lat[s], net.lon[s], radius)) {
         if (!end.place.stops.includes(t)) add(t, walkSeconds(m));
@@ -295,7 +301,8 @@ function describe(net, j) {
       const at = net.lineStops[p];
       stops.push({ name, city, platform, code, lat: +net.lat[at].toFixed(5), lon: +net.lon[at].toFixed(5), time: start + (p === board ? net.lineDep[p] : net.lineArr[p]) });
     }
-    return { kind: KIND_NAMES[kind], line, operator, headsign, depart: stops[0].time, arrive: stops.at(-1).time, stops };
+    // start is when the ride leaves its first stop: live services name a ride by it.
+    return { kind: KIND_NAMES[kind], line, operator, headsign, start, depart: stops[0].time, arrive: stops.at(-1).time, stops };
   });
   for (let i = 1; i < legs.length; i++) {
     const a = net.lineStops[j.rides[i - 1][3]], b = net.lineStops[j.rides[i][2]];

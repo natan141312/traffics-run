@@ -27,3 +27,32 @@ export const turnTo = (shown, target) => shown + ((((target - shown) % 360) + 54
 
 export const mapsLink = (stop) =>
   `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${stop.lat},${stop.lon}`)}&travelmode=walking`;
+
+// How far along a street route the phone is: metres off it, done and left. points: [[lat, lon], ...]
+export function along(points, fix) {
+  let done = 0, best = null;
+  for (let i = 0; i + 1 < points.length; i++) {
+    const a = towards(fix, { lat: points[i][0], lon: points[i][1] }), b = towards(fix, { lat: points[i + 1][0], lon: points[i + 1][1] });
+    const xy = ({ metres, bearing }) => [metres * Math.sin(bearing * RAD), metres * Math.cos(bearing * RAD)];
+    const [ax, ay] = xy(a), [bx, by] = xy(b), dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy, len = Math.sqrt(len2);
+    const f = len2 ? Math.min(1, Math.max(0, -(ax * dx + ay * dy) / len2)) : 0;
+    const off = Math.hypot(ax + f * dx, ay + f * dy);
+    if (!best || off < best.off) best = { off, done: done + f * len, next: i + 1 };
+    done += len;
+  }
+  return best && { ...best, left: done - best.done };
+}
+
+// The next instruction on the way, with the metres to it. steps carry `at`, their metres from the start.
+export function nextStep(steps, done) {
+  const step = steps.find((s) => s.type !== "depart" && s.at > done + 5);
+  return step ? { text: step.text, metres: step.at - done } : null;
+}
+
+// Another stop the phone is clearly standing at instead of the right one, such as the one across the street.
+export function wrongStop(fix, stop, others) {
+  if (!(fix.accuracy <= 30)) return null;
+  const right = towards(fix, stop).metres;
+  const near = others.map((s) => ({ ...s, metres: towards(fix, s).metres })).sort((a, b) => a.metres - b.metres)[0];
+  return near && near.metres <= 25 && right - near.metres >= 15 ? near : null;
+}
