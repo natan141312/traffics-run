@@ -82,6 +82,10 @@ Full notes: `D:\programs\מנוע סדרות\traffic-run-compare-handoff.md`. On
 - Unverified: one console error "unknown error fetching the script" and no service worker registration in the built-in browser.
 - No real-time claims, no Israel Railways API, the SIRI request is the owner's action.
 
+## Home screen icon and refresh by the logo (24.12.2026, branch `feat/logo-refresh-icon`, waits for the owner's yes)
+- App icons and favicon: the header logo's mark (`src/art/mark.png`) on white. Icon addresses carry `?v=2`; raise it whenever the pictures change. iPhones keep the icon from the day the app was added, so it must be removed and added again.
+- Tapping the header logo plays the opening screen, reloads and lands on the search screen, also during a trip. With no connection it only goes to the search screen, because a reload would lose the app.
+
 ## Rules
 - Work on `redesign`, deploy the preview only. Merge to `main` or deploy production only after the owner approves that change.
 - Keep the labels מוביט / רכבת / הייבריד / נסיעה פעילה and the "Crafted by Malka Systems" footer. Route colours: green board, yellow change, blue get off. "עליתי" red unmarked, green marked.
