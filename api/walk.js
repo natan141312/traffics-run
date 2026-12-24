@@ -1,6 +1,6 @@
 import { loadNet } from "../engine/service.mjs";
 import { metres } from "../engine/net.mjs";
-import { stopsAround, walkRoute } from "../server/walk.mjs";
+import { platformsOf, stopsAround, walkRoute } from "../server/walk.mjs";
 import { clientIp, limiter } from "../server/limit.mjs";
 
 const calls = limiter(12, 60000);
@@ -12,13 +12,13 @@ export default async function walk(req, res) {
   const { from, to, code } = req.body ?? {};
   if (!point(from) || !point(to) || metres(from.lat, from.lon, to.lat, to.lon) > 5000) return res.status(400).json({ error: "points" });
   if (calls.take(clientIp(req))) return res.status(429).json({ error: "busy" });
-  const stops = stopsAround(loadNet(), String(code ?? ""), to);
+  const stops = stopsAround(loadNet(), String(code ?? ""), to), platforms = platformsOf(String(code ?? ""));
   try {
     const route = await walkRoute(from, to), straight = metres(from.lat, from.lon, to.lat, to.lon);
     // Where the map lacks a crossing, as at open-road junctions, the route goes kilometres around. That is no guide.
-    res.status(200).json({ route: route.metres > straight * 4 + 400 ? null : route, stops });
+    res.status(200).json({ route: route.metres > straight * 4 + 400 ? null : route, stops, platforms });
   } catch (error) {
     console.error(error.message);
-    res.status(200).json({ route: null, stops }); // the arrow and the straight line still work
+    res.status(200).json({ route: null, stops, platforms }); // the arrow and the straight line still work
   }
 }

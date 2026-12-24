@@ -1,6 +1,6 @@
 import { art, emptyArt, icons } from "./icons.js";
-import { locate } from "./gps.js";
-import { along, atStop, compassHeading, distanceText, inStation, mapsLink, nextStep, side, towards, turnTo, wrongStop } from "./walk.js";
+import { locate, quiet, readAt, refusal } from "./gps.js";
+import { along, atStop, compassHeading, distanceText, inStation, mapsLink, nextStep, side, towards, turnTo, wrongStop, waitText } from "./walk.js";
 import { drawMap } from "./map.js";
 import * as account from "./account.js";
 import { dueAlert, shareText } from "./alerts.js";
@@ -281,8 +281,9 @@ const locationAllowed = () => { try { return localStorage.getItem("tr:loc") === 
 const allowLocation = (yes) => { try { localStorage.setItem("tr:loc", yes ? "yes" : "no"); } catch { /* asked again next time */ } };
 function setHere({ coords }) {
   const typing = view.contains(document.activeElement?.closest("input"));
+  const known = isHere(S.from);
   S.from = { lat: coords.latitude, lon: coords.longitude, label: HERE, at: Date.now() };
-  if (S.view !== "home") return;
+  if (S.view !== "home" || (known && $("#from")?.value === HERE)) return; // the field already says so
   if (typing) { if (document.activeElement.id !== "from") $("#from").value = HERE; } else render();
 }
 // "My position" is where the person is now, never where they were at an earlier search.
@@ -299,6 +300,14 @@ const isHere = (p) => p?.label === HERE && !p.id;
 function autoHere() {
   if (S.view !== "home" || !locationAllowed() || (S.from && !isHere(S.from)) || $("#from")?.value.trim().replace(HERE, "")) return;
   navigator.geolocation?.getCurrentPosition((p) => { if (S.view === "home" && (!S.from || isHere(S.from)) && !$("#from")?.value.trim().replace(HERE, "")) setHere(p); }, () => {}, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
+}
+
+// Results that were found from another place are searched again after coming back to the app.
+const MOVED = 150;
+async function sameHere() {
+  const old = S.from;
+  if (S.view !== "results" || !isHere(old) || !locationAllowed() || S.result?.loading) return;
+  if (await freshHere() && S.view === "results" && towards(old, S.from).metres > MOVED) runSearch();
 }
 
 let searchTicket = 0;
@@ -576,9 +585,9 @@ function activeHtml() {
       ${liveHtml()}
       <div class="step-line">${lineChip(leg)}<span>${t.aboard ? `${rides === 1 ? "תחנה אחת" : `${rides} תחנות`} מהעלייה` : leg.headsign ? `לכיוון ${esc(leg.headsign)}` : ""}</span>${platform(stop) ? `<b class="plat">${platform(stop)}</b>` : ""}</div>
       ${!t.aboard && walk >= 60 ? `<p class="hint">${icons.walk}${minutes(walk)} דק׳ הליכה עד התחנה</p>` : ""}
-      ${walkStop(t) ? `<button type="button" class="ghost-btn" id="walkBtn">${icons.walk}לך לתחנה</button>` : ""}
       ${t.aboard && rides > 1 ? `<p class="hint">התחנה שלפני: ${esc(leg.stops.at(-2).name)}</p>` : ""}
     </section>
+    ${walkStop(t) ? `${guideHtml()}<button type="button" class="ghost-btn" id="walkBtn">${icons.walk}הדרך לתחנה במסך מלא</button>` : ""}
     ${explain(t.aboard ? "כשירדת, לוחצים ״ירדתי״ ועוברים לצעד הבא." : "כשעלית, לוחצים ״עליתי״. המסך מראה רק את הצעד הבא.")}
     ${alertsHtml()}
     <button type="button" class="confirm ${t.aboard ? "yes" : "no"}" id="aboardBtn" aria-pressed="${t.aboard}">${t.aboard ? icons.check : ""}עליתי</button>
@@ -744,38 +753,57 @@ function place(top, start) {
   Object.assign($("#trail").style, { top: `${start}px`, height: `${Math.max(0, top - start)}px` });
 }
 
-// The phone's position, kept in memory only.
-const gps = { watch: null, fix: null, denied: false, asked: 0 };
+// The phone's position, kept in memory only. got: when the last reading arrived; tries: denials in a row since the last return.
+const gps = { watch: null, fix: null, denied: false, asked: 0, got: 0, poked: 0, tries: 0 };
+const GPS = { enableHighAccuracy: true, maximumAge: 0 };
+function onFix({ coords, timestamp }) {
+  const at = readAt(timestamp, Date.now());
+  gps.got = Date.now();
+  gps.tries = 0;
+  if (gps.fix && at < gps.fix.at) return; // an older reading never replaces a newer one
+  gps.fix = { lat: coords.latitude, lon: coords.longitude, accuracy: coords.accuracy, at };
+  allowLocation(true);
+  moveVehicle();
+  drawWalk();
+}
 function startGps() {
   if (!navigator.geolocation) return toast("הדפדפן לא תומך במיקום. התנועה לפי הלוח.");
   if (gps.watch !== null) navigator.geolocation.clearWatch(gps.watch);
   gps.denied = false;
   gps.asked = Date.now();
-  gps.watch = navigator.geolocation.watchPosition(
-    ({ coords, timestamp }) => {
-      // A phone may hand over an old reading first. Its own time tells, when that clock makes sense.
-      const age = Date.now() - timestamp;
-      gps.fix = { lat: coords.latitude, lon: coords.longitude, accuracy: coords.accuracy, at: Date.now() - (age > 0 && age < 864e5 ? age : 0) };
-      allowLocation(true);
-      moveVehicle();
-      drawWalk();
-    },
+  let ran = false;
+  const mine = (gps.watch = navigator.geolocation.watchPosition(
+    (p) => { ran = true; if (gps.watch === mine) onFix(p); },
     (error) => {
-      if (error.code !== 1) return; // no signal for a moment: the old fix goes stale by itself
+      if (error.code !== 1 || gps.watch !== mine) return; // no signal for a moment: the old fix goes stale by itself
+      const kind = refusal({ ran, took: Date.now() - gps.asked, known: locationAllowed() });
       stopGps();
-      allowLocation(false);
-      gps.denied = true;
-      render();
+      if (kind === "refused") allowLocation(false);
+      if (kind === "refused" || ++gps.tries >= 3) { gps.denied = true; render(); } // else keepGps tries again
     },
-    { enableHighAccuracy: true, maximumAge: 0 },
-  );
+    GPS,
+  ));
 }
-// Phones freeze a watch when the app goes to the background, and it can stay on the old place. So it is started again
-// on every return, and whenever nothing new arrived for 20 seconds.
+// Phones freeze a watch when the app goes to the background, and it can stay on the old place. So this does by itself what
+// leaving and entering the app would do: on every return, and whenever the readings stop for a few seconds.
 function keepGps(returned) {
   if (document.hidden || !S.active || S.active.leg >= S.active.legs.length || !navigator.geolocation) return;
-  if (gps.watch === null) { if (locationAllowed() && !gps.denied) { startGps(); if (S.view === "active") redraw(); } return; }
-  if (returned || Date.now() - Math.max(gps.asked, gps.fix?.at ?? 0) > 20000) startGps();
+  const now = Date.now();
+  if (returned) {
+    gps.tries = 0;
+    if (locationAllowed()) gps.denied = false;
+    if (gps.fix && now - gps.fix.at > 10000) gps.fix = null; // where the person was before is not where they are
+  }
+  if (gps.watch === null) {
+    if (locationAllowed() && !gps.denied && (returned || !gps.tries || now - gps.asked > 4000)) { startGps(); if (S.view === "active") redraw(); }
+    return;
+  }
+  const next = returned ? "restart" : quiet(now - Math.max(gps.asked, gps.got));
+  if (next === "restart") startGps();
+  else if (next === "ask" && now - gps.poked > 5000) {
+    gps.poked = now;
+    navigator.geolocation.getCurrentPosition((p) => { if (gps.watch !== null) onFix(p); }, () => {}, { ...GPS, timeout: 5000 });
+  }
 }
 function stopGps() {
   if (gps.watch !== null) navigator.geolocation.clearWatch(gps.watch);
@@ -862,11 +890,13 @@ function moveVehicle() {
   const bar = view.querySelector(".progress .now");
   if (bar) bar.style.setProperty("--at", `${leg ? Math.min(1, Math.max(0, (p.at - leg.depart) / (leg.arrive - leg.depart))) * 100 : 0}%`);
 }
-const write = (sel, text) => { const el = $(sel); if (el.textContent !== text) el.textContent = text; };
+const write = (sel, text) => { const el = $(sel); if (el && el.textContent !== text) el.textContent = text; };
 
 function bindActive() {
   bindPicker();
   if (demo) runDemo(); else moveVehicle();
+  keepMap();
+  drawWalk();
   $("#demoBtn")?.addEventListener("click", () => {
     demo = demo ? null : { from: performance.now() };
     render();
@@ -929,64 +959,82 @@ function stopWalk() {
   walking = null;
 }
 
+// The way to the stop and, once there, the wait for the ride. The same on the trip screen and on the full screen.
+const guideHtml = () => `<section class="arrived" id="arrived" role="status" hidden></section>
+    <p class="wrong-stop" id="wrongStop" role="alert" hidden></p>
+    <div class="map" id="map" hidden></div>
+    <p class="walk-step" id="walkStep"></p>
+    <p class="walk-far" id="walkFar"></p>`;
+// Screens are drawn anew often; the map itself stays, so it never blinks.
+let mapBox = null;
+function keepMap() {
+  const box = $("#map");
+  if (mapBox && box) box.replaceWith(mapBox); else mapBox = box ?? mapBox;
+}
+
 function walkHtml() {
   const t = liveTrip(), leg = t.legs[t.leg], stop = walkStop(t);
   return `
   <div class="page walk">
-    <section class="title"><button type="button" class="icon-btn" data-back aria-label="חזרה לנסיעה">${icons.back}</button><h1>לך לתחנה</h1></section>
+    <section class="title"><button type="button" class="icon-btn" data-back aria-label="חזרה לנסיעה">${icons.back}</button><h1 id="walkTitle">לך לתחנה</h1></section>
     <section class="walk-stop">
       <h2>${where(leg, stop)}</h2>
       <p>${stopNo(stop)}${platform(stop) ? `<b class="plat">${platform(stop)}</b>` : ""}</p>
       <p class="step-line">${lineChip(leg)}<span>יוצא ב־${clock(leg.depart)}, <span id="stepUntil">${untilText(t, leg.depart)}</span></span></p>
       ${liveHtml()}
     </section>
-    <section class="arrived" id="arrived" role="status" hidden></section>
-    <p class="wrong-stop" id="wrongStop" role="alert" hidden></p>
-    <div class="map" id="map" hidden></div>
-    <p class="walk-step" id="walkStep"></p>
-    ${walking ? `<div class="compass" id="compass" hidden><span id="arrow" aria-hidden="true"><svg viewBox="0 0 100 100"><path d="M50 6 84 88 50 70 16 88Z"/></svg></span></div>
-    <p class="walk-far" id="walkFar"></p>`
-    : ""}
+    ${guideHtml()}
+    ${walking ? `<div class="compass" id="compass" hidden><span id="arrow" aria-hidden="true"><svg viewBox="0 0 100 100"><path d="M50 6 84 88 50 70 16 88Z"/></svg></span></div>` : ""}
     <button type="button" class="${walking ? "ghost-btn" : "primary"}" id="walkStart" hidden>${walking ? "הפעלת מצפן" : "הפעלת מצפן ומיקום"}</button>
-    ${walking ? '<button type="button" class="primary" id="walkDone">הגעתי, לנסיעה הפעילה</button>' : ""}
+    ${walking ? '<button type="button" class="primary" id="walkDone">לנסיעה הפעילה</button>' : ""}
     <a class="ghost-btn" target="_blank" rel="noopener" href="${esc(mapsLink(stop))}">נווט בגוגל מפות</a>
     ${walking ? '<p class="walk-note" id="walkNote" role="status"></p>' : ""}
     <p class="note">המסלול במפה הוא לפי רחובות, והחץ מראה את הכיוון בקו ישר. בסוף בודקים תמיד שמספר התחנה בשלט תואם.</p>
   </div>`;
 }
 
+// Being at the stop, decided by the phone alone. It holds until the person really leaves, so a jumpy reading does not flip it.
+let there = null;
+function atTheStop(key, metres, fix, station) {
+  const close = station ? 120 : 30, wide = station ? 150 : 50;
+  if (metres <= close && fix.accuracy <= wide) there = key;
+  else if (there === key && metres > close + 30 + fix.accuracy) there = null;
+  return there === key;
+}
+
 // Updates in place: sensor events come many times a second.
 function drawWalk() {
   const stop = walkStop(S.active);
-  if (!walking || S.view !== "walk" || !stop || !$("#walkFar")) return;
-  const { heading, noCompass } = walking, { fix, denied } = gps;
+  if ((S.view !== "active" && (!walking || S.view !== "walk")) || !stop || !$("#map")) return;
+  const { heading, noCompass } = walking ?? { heading: null }, { fix, denied } = gps;
   const good = !denied && fix && fix.accuracy <= 500;
   const to = good ? towards(fix, stop) : null;
   const fresh = good && Date.now() - fix.at <= 60000;
-  const leg = liveTrip().legs[S.active.leg], station = inStation(leg, stop); // a station is big, and roofs weaken the reading
-  const near = fresh && to.metres <= (station ? 120 : 30) && fix.accuracy <= (station ? 150 : 50);
+  const trip = liveTrip(), leg = trip.legs[trip.leg], station = inStation(leg, stop); // a station is big, and roofs weaken the reading
+  const near = fresh && atTheStop(liveKey(trip), to.metres, fix, station);
   // An arrow looks certain, so it needs a new fix whose error is smaller than the way left.
   const sure = fresh && fix.accuracy < to.metres;
   const arrow = sure && !near && heading !== null;
-  $("#compass").hidden = !arrow;
-  if (arrow) {
+  if ($("#compass")) $("#compass").hidden = !arrow;
+  if (arrow && $("#arrow")) {
     walking.turn = turnTo(walking.turn, to.bearing - heading);
     $("#arrow").style.transform = `rotate(${walking.turn}deg)`;
   }
-  const way = fresh ? drawWay(stop, fix) : null;
+  const way = fresh ? drawWay(stop, fix, { heading, leg, near }) : null;
   const other = fresh && !station && wrongStop(fix, stop, way?.stops ?? []);
   const here = $("#arrived"), arrived = near && !other;
   here.hidden = !arrived;
-  $("#map").hidden = !way || (arrived && station); // inside, a street route would lead back out
+  $("#map").hidden = !way;
+  write("#walkTitle", arrived ? "הגעת, מחכים לנסיעה" : "לך לתחנה");
   if (arrived) {
     const { title, facts, how } = atStop(leg, stop);
-    const html = `<h2>${esc(title)}</h2><p class="facts">${facts.map((f) => `<b>${esc(f)}</b>`).join("")}</p><p>${clock(leg.depart)}, ${untilText(S.active, leg.depart)}</p>${how ? `<small>${esc(how)}</small>` : ""}`;
+    const html = `<h2>${esc(title)}</h2><p class="facts">${facts.map((f) => `<b>${esc(f)}</b>`).join("")}</p><p class="wait">${waitText(untilText(trip, leg.depart))}</p>${how ? `<small>${esc(how)}</small>` : ""}`;
     if (here.dataset.html !== html) { here.dataset.html = html; here.innerHTML = html; }
   }
   $("#wrongStop").hidden = !other;
   write("#wrongStop", other ? `זו לא התחנה שלך. נראה שאתה ליד תחנה ${other.code}, והתחנה שלך היא ${stop.code}, במרחק ${distanceText(to.metres)}.` : "");
   write("#walkStep", !near && way?.none ? "אין כאן מסלול רחובות אמין. לכו לפי המפה והחץ." : !near && way?.step ? `${way.step.metres > 15 ? `בעוד ${distanceText(way.step.metres)}: ` : ""}${way.step.text}` : "");
-  $("#walkStart").hidden = !(heading === null && noCompass && typeof window.DeviceOrientationEvent?.requestPermission === "function");
+  if ($("#walkStart")) $("#walkStart").hidden = !(heading === null && noCompass && typeof window.DeviceOrientationEvent?.requestPermission === "function");
   write("#walkFar", arrived ? "" : to ? distanceText(other ? to.metres : way?.left ?? to.metres) : "");
   write("#walkNote",
     denied ? "אין הרשאה למיקום. אפשר לאשר בהגדרות הדפדפן, או לנווט בגוגל מפות."
@@ -1004,7 +1052,7 @@ function drawWalk() {
 
 // The street route to the stop: asked once, and again only after really leaving it.
 let way = null;
-function drawWay(stop, fix) {
+function drawWay(stop, fix, { heading, leg, near }) {
   const key = `${stop.code}|${stop.lat}|${stop.lon}`, far = towards(fix, stop).metres;
   if (way?.key !== key) way = { key, asked: 0, route: null, stops: [] };
   const place = way.route && along(way.route.points, fix);
@@ -1013,14 +1061,17 @@ function drawWay(stop, fix) {
     const mine = way;
     mine.asked = Date.now();
     api("walk", { from: { lat: fix.lat, lon: fix.lon }, to: { lat: stop.lat, lon: stop.lon }, code: stop.code || "" })
-      .then((r) => { if (way === mine) { if (r.route) mine.route = r.route; mine.none = !r.route; mine.stops = r.stops; drawWalk(); } }, () => {});
+      .then((r) => { if (way === mine) { if (r.route) mine.route = r.route; mine.none = !r.route; mine.stops = r.stops; mine.platforms = r.platforms ?? []; drawWalk(); } }, () => {});
   }
-  drawMap($("#map"), { fix, stop, points: way.route && !lost ? way.route.points : null, next: place?.next });
+  const points = way.route && !lost && !(near && inStation(leg, stop)) ? way.route.points : null; // inside a station a street route would lead back out
+  const sign = stop.platform ? "אזור הרציפים" : leg.kind === "train" ? "התחנה" : stop.code || "התחנה";
+  drawMap($("#map"), { fix, stop, points, next: place?.next, heading, sign, platforms: way.platforms });
   return { none: way.none, stops: way.stops, left: place && !lost ? place.left : undefined, step: place && !lost ? nextStep(way.route.steps, place.done) : null };
 }
 
 function bindWalk() {
   if (!walking && locationAllowed()) { startWalk(); return render(); }
+  keepMap();
   $("#walkStart").hidden = Boolean(walking);
   $("#walkDone")?.addEventListener("click", () => history.back());
   bindBack();
@@ -1338,7 +1389,19 @@ window.addEventListener("appinstalled", () => { installPrompt = null; refresh("h
 const tick = () => { keepGps(); liveTick(); checkAlerts(); };
 setInterval(tick, 1000);
 // Back in the app: everything that was frozen is asked again at once.
-const returned = () => { if (document.hidden) return; keepGps(true); if (Date.now() - live.asked > 10000) live.asked = 0; autoHere(); tick(); };
+const returned = () => { if (document.hidden) return; keepGps(true); if (Date.now() - live.asked > 10000) live.asked = 0; autoHere(); sameHere(); tick(); newVersion(); };
+// While the search screen waits, "my position" follows the person too.
+setInterval(() => { if (!document.hidden && isHere(S.from)) autoHere(); }, 15000);
+// An app on the home screen can stay open for days on old code. On a return, a newer version is loaded, but not over a search.
+let version = null, versionAt = 0;
+async function newVersion() {
+  if (Date.now() - versionAt < 60000) return;
+  versionAt = Date.now();
+  const tag = await fetch("/app.js", { method: "HEAD", cache: "no-store" }).then((r) => (r.ok ? r.headers.get("etag") : null), () => null);
+  if (version && tag && tag !== version && !document.hidden && (S.view === "active" || (S.view === "home" && !S.to && !view.contains(document.activeElement?.closest("input"))))) return location.reload();
+  version ??= tag;
+}
+newVersion();
 document.addEventListener("visibilitychange", returned);
 window.addEventListener("pageshow", (e) => { if (e.persisted) returned(); });
 $("#alert button").addEventListener("click", hideAlert);

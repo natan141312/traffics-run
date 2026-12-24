@@ -233,8 +233,12 @@ details time{color:var(--soft)}
 [data-theme=night] .map img{filter:brightness(.82)}
 .map svg{position:absolute;inset:0;width:100%;height:100%;fill:none}
 .map polyline{fill:none;stroke:#1769e0;stroke-width:6;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1 10}
-.map .goal{fill:#0b8a4b;stroke:#fff;stroke-width:3}
-.map .goal-dot{fill:#fff}
+.map .goal-dot{fill:#fff;stroke:#0A122B;stroke-width:3}
+.map .post{stroke:#0A122B;stroke-width:3}
+.map .sign{fill:#ffd21f;stroke:#0A122B;stroke-width:2}
+.map .spot{fill:#fff;stroke:#6b2fb3;stroke-width:2}
+.map text{fill:#0A122B;stroke:none;font:700 14px "IBM Plex Sans Hebrew",sans-serif}
+.map .look{fill:#1769e0;fill-opacity:.35}
 .map .me{fill:#1769e0;stroke:#fff;stroke-width:3}
 .map a{position:absolute;right:0;bottom:0;padding:1px 6px;background:#fffc;color:#223;font-size:.72rem}
 .arrived{padding:14px 16px;border-radius:16px;background:var(--go);color:#062013;display:grid;gap:8px;text-align:center}
@@ -242,6 +246,7 @@ details time{color:var(--soft)}
 .arrived h2{font-size:1.3rem}
 .arrived .facts{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
 .arrived .facts b{padding:3px 10px;border-radius:10px;background:#fff;color:#062013}
+.arrived .wait{font-size:1.9rem;font-weight:700;line-height:1.15}
 .walk-far:empty{display:none}
 .walk-step{font-size:1.15rem;font-weight:700;text-align:center}
 .walk-step:empty{display:none}
@@ -252,7 +257,7 @@ details time{color:var(--soft)}
 .compass span{width:62px;transition:transform .25s linear}
 .compass svg{display:block;width:100%;height:auto;aspect-ratio:1;fill:var(--action)}
 [data-theme=night] .compass svg{fill:var(--orange)}
-.walk-far{line-height:1.1;font-size:2.2rem;font-weight:700;font-variant-numeric:tabular-nums}
+.walk-far{text-align:center;line-height:1.1;font-size:2.2rem;font-weight:700;font-variant-numeric:tabular-nums}
 .walk-note{color:var(--soft);min-height:1.5em}
 .walk a.primary,.walk a.ghost-btn{display:flex;align-items:center;justify-content:center;text-decoration:none}
 .stop-no{display:inline-block;width:max-content;margin-top:3px;margin-inline-end:6px;padding:1px 9px;border:1.5px solid var(--edge);border-radius:7px;font-size:.88rem;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}

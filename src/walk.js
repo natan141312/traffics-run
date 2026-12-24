@@ -60,14 +60,17 @@ export function wrongStop(fix, stop, others) {
 // Big stations: the official data gives one point for all platforms, so the way inside is by signs, not by an arrow.
 export const inStation = (leg, stop) => leg.kind === "train" || Boolean(stop.platform);
 
+// The one thing that matters while waiting at the stop.
+export const waitText = (until) => (until === "עכשיו" ? "מגיע עכשיו" : until.startsWith("בעוד") ? `מגיע ${until}` : until === "השעה עברה" ? "היה אמור להגיע כבר" : `יוצא ${until}`);
+
 // What to do once there: the exact platform, floor and line, as far as the data really says.
 export function atStop(leg, stop) {
   const line = leg.kind === "train" ? `הרכבת לכיוון ${leg.headsign}` : `קו ${leg.line}${leg.headsign ? ` לכיוון ${leg.headsign}` : ""}`;
   if (!inStation(leg, stop)) return { title: "אתה במקום הנכון, חכה כאן", facts: [stop.code && `תחנה ${stop.code}`, line].filter(Boolean), how: stop.code ? "ודא שזה המספר שעל השלט." : "" };
-  if (!stop.platform) return { title: "הגעת לתחנת הרכבת", facts: [line], how: "מספר הרציף לא מופיע בנתונים הרשמיים. הוא כתוב בשלט האלקטרוני שבכניסה." };
+  if (!stop.platform) return { title: "הגעת לתחנת הרכבת", facts: [line], how: "על המפה רואים איפה יושב כל רציף. מאיזה רציף יוצאים כתוב בשלט האלקטרוני, כי הנתונים הרשמיים לא אומרים." };
   const floor = /קומה\s*(\d+)/.exec(stop.name)?.[1];
   return {
     title: `הגעת לתחנה. עכשיו ל${floor ? `קומה ${floor}, ` : ""}רציף ${stop.platform}`, facts: [floor && `קומה ${floor}`, `רציף ${stop.platform}`, line].filter(Boolean),
-    how: "אין מפה של פנים התחנה בנתונים הרשמיים, אז לכו לפי השלטים לרציף וחכו שם.",
+    how: "הנתונים הרשמיים נותנים נקודה אחת לכל הרציפים, אז בתוך התחנה הולכים לפי השלטים לרציף.",
   };
 }

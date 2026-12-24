@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { toRoute, walkRoute, stopsAround } from "../server/walk.mjs";
-import { along, atStop, nextStep, wrongStop } from "../src/walk.js";
+import { platformsOf, toRoute, walkRoute, stopsAround } from "../server/walk.mjs";
+import { along, atStop, nextStep, waitText, wrongStop } from "../src/walk.js";
 import { fit, pixel, tiles } from "../src/map.js";
 import { loadNet } from "../engine/service.mjs";
 import { access } from "../engine/plan.mjs";
@@ -65,4 +65,15 @@ test("on arrival: wait here at a street stop, the floor and platform in a statio
   assert.equal(inside.title, "הגעת לתחנה. עכשיו לקומה 3, רציף 20");
   assert.match(inside.how, /אין מפה של פנים התחנה/);
   assert.match(atStop({ kind: "train", headsign: "נהריה" }, { name: "בנימינה", platform: "" }).how, /לא מופיע בנתונים/);
+});
+
+test("train platforms have their own numbered places near the station", () => {
+  const net = loadNet(), i = net.stops.findIndex((s, n) => net.stopKind[n] === 1 && platformsOf(s[3]).length > 1);
+  for (const p of platformsOf(net.stops[i][3])) assert.ok(/^\d{1,2}(-\d{1,2})*$/.test(p.ref) && Math.abs(p.lat - net.lat[i]) < 0.004);
+  assert.deepEqual(platformsOf("none"), []);
+});
+
+test("waiting at the stop says when the ride comes, and says now", () => {
+  assert.equal(waitText("בעוד 4 דק׳"), "מגיע בעוד 4 דק׳");
+  assert.equal(waitText("עכשיו"), "מגיע עכשיו");
 });

@@ -32,7 +32,13 @@ export function tiles({ zoom, left, top }, width, height) {
 
 const shape = (name, attrs) => { const el = document.createElementNS(NS, name); for (const k in attrs) el.setAttribute(k, attrs[k]); return el; };
 
-export function drawMap(box, { fix, stop, points, next = 0 }) {
+function badge(x, y, text, name) {
+  const width = 14 + text.length * 8, label = shape("text", { class: `${name}-text`, x, y: y + 5, "text-anchor": "middle" });
+  label.textContent = text;
+  return [shape("rect", { class: name, x: x - width / 2, y: y - 11, width, height: 22, rx: 5 }), label];
+}
+
+export function drawMap(box, { fix, stop, points, next = 0, heading = null, sign = "", platforms = [] }) {
   box.hidden = false;
   const width = box.clientWidth, height = box.clientHeight;
   if (!width) return;
@@ -41,8 +47,8 @@ export function drawMap(box, { fix, stop, points, next = 0 }) {
   const spot = frame && pixel(fix, frame.zoom);
   const inside = frame && spot[0] - frame.left > 16 && spot[0] - frame.left < width - 16 && spot[1] - frame.top > 16 && spot[1] - frame.top < height - 16;
   const best = fit([fix, stop, ...line.slice(next)], width, height); // only the way still ahead
-  if (!inside || frame.width !== width || frame.points !== points || best.zoom > frame.zoom) {
-    frame = box.frame = { ...best, width, points };
+  if (!inside || frame.width !== width || frame.points !== points || frame.sign !== sign || frame.platforms !== platforms || best.zoom > frame.zoom) {
+    frame = box.frame = { ...best, width, points, sign, platforms };
     const pics = tiles(frame, width, height).map((t) => {
       const img = Object.assign(new Image(SIZE, SIZE), { alt: "", src: t.url });
       img.style.cssText = `left:${t.x}px;top:${t.y}px`;
@@ -52,11 +58,16 @@ export function drawMap(box, { fix, stop, points, next = 0 }) {
     const at = (p) => pixel(p, frame.zoom).map((v, i) => (v - (i ? frame.top : frame.left)).toFixed(1));
     if (points) svg.append(shape("polyline", { points: line.map((p) => at(p).join(",")).join(" ") }));
     const [sx, sy] = at(stop);
-    svg.append(shape("circle", { class: "goal", cx: sx, cy: sy, r: 11 }), shape("circle", { class: "goal-dot", cx: sx, cy: sy, r: 4 }), shape("circle", { class: "me", r: 8 }));
+    for (const p of platforms) { const [x, y] = at(p); svg.append(...badge(x, y, p.ref, "spot")); }
+    svg.append(shape("circle", { class: "goal-dot", cx: sx, cy: sy, r: 6 }), shape("path", { class: "post", d: `M${sx} ${sy}V${sy - 18}` }), ...badge(+sx, sy - 28, sign, "sign"));
+    svg.append(shape("path", { class: "look", d: "M0 0 -22 -46A51 51 0 0 1 22 -46Z" }), shape("circle", { class: "me", r: 8 }));
     const credit = Object.assign(document.createElement("a"), { href: "https://www.openstreetmap.org/copyright", target: "_blank", rel: "noopener", textContent: "© OpenStreetMap" });
     box.replaceChildren(...pics, svg, credit);
   }
   const me = box.querySelector(".me"), [x, y] = pixel(fix, frame.zoom);
   me.setAttribute("cx", x - frame.left);
   me.setAttribute("cy", y - frame.top);
+  const look = box.querySelector(".look");
+  look.style.display = heading === null ? "none" : "";
+  look.setAttribute("transform", `translate(${x - frame.left} ${y - frame.top}) rotate(${heading ?? 0})`);
 }

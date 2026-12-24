@@ -1,6 +1,11 @@
 // A walking route by streets, from the free OSRM server of FOSSGIS (OpenStreetMap data, no key, one request a second).
 // Asked from here so the visitor's address never reaches it. Nothing is stored beyond a short cache of rounded points.
+import { readFileSync } from "node:fs";
 import { metres, stopsWithin } from "../engine/net.mjs";
+
+// Where the numbered platforms of a train station lie: OpenStreetMap, made by tools/build_platforms.mjs.
+const PLATFORMS = JSON.parse(readFileSync(new URL("../data/platforms.json", import.meta.url)));
+export const platformsOf = (code) => (PLATFORMS[code] ?? []).map(([ref, lat, lon]) => ({ ref, lat, lon }));
 
 const URL_ = "https://routing.openstreetmap.de/routed-foot/route/v1/foot";
 const cache = new Map();
