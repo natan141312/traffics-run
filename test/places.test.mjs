@@ -26,3 +26,77 @@ test("the town typed after a street ranks first, and a busy service is asked aga
   assert.equal((await geocode("הרצל חיפה", fetcher))[0].detail, "חיפה");
   assert.equal(calls, 2);
 });
+
+// A fake Photon that answers by the text it is asked.
+const photon = (answers) => {
+  const asked = [];
+  const fetcher = async (url) => {
+    const q = new URL(url).searchParams.get("q");
+    asked.push(q);
+    const hit = Object.entries(answers).find(([k]) => q === k);
+    if (hit && hit[1] === "fail") return { ok: false, status: 500 };
+    return { ok: true, json: async () => ({ features: hit ? hit[1] : [] }) };
+  };
+  return { fetcher, asked };
+};
+const afula = { city: "עפולה" };
+const quarter = f("רובע יזרעאל", { ...afula, osm_key: "place", osm_value: "suburb" });
+const haifaQuarter = f("רובע נווה שאנן - יזרעאליה", { osm_key: "place", osm_value: "suburb" });
+const avenue = f("שדרות רובע יזרעאל", { ...afula, osm_key: "highway", osm_value: "residential", type: "street" });
+const house = (n) => f(undefined, { ...afula, street: "שדרות רובע יזרעאל", housenumber: n, osm_key: "building", type: "house" });
+
+test("a street with a house number finds the house, even when the street's first word was left out", async () => {
+  const { fetcher, asked } = photon({
+    "רובע יזרעאל 42": [quarter, haifaQuarter],
+    "רובע יזרעאל": [quarter, avenue, haifaQuarter],
+    "שדרות רובע יזרעאל 42 עפולה": [house("40"), house("42")],
+  });
+  const out = await geocode("רובע יזרעאל 42", fetcher);
+  assert.deepEqual(out[0], { name: "שדרות רובע יזרעאל 42", detail: "עפולה", lat: 32.8, lon: 35 });
+  assert.ok(out.some((p) => p.name === "רובע יזרעאל"), "the neighbourhood is still offered");
+  assert.ok(!out.some((p) => p.name === "שדרות רובע יזרעאל 40"), "another house number is not offered");
+  assert.equal(asked.length, 3);
+  assert.deepEqual(Object.keys(out[0]), ["name", "detail", "lat", "lon"]);
+});
+
+test("a house the map does not have still gives the street with the number kept, marked approximate", async () => {
+  const { fetcher } = photon({ "רובע יזרעאל 77": [quarter], "רובע יזרעאל": [avenue], "שדרות רובע יזרעאל 77 עפולה": [house("42")] });
+  const [first] = await geocode("רובע יזרעאל 77", fetcher);
+  assert.equal(first.name, "שדרות רובע יזרעאל 77");
+  assert.match(first.detail, /^עפולה · מיקום משוער/);
+});
+
+test("an exact address in the first answer needs no more questions", async () => {
+  const { fetcher, asked } = photon({ "שדרות רובע יזרעאל 42": [quarter, house("42")] });
+  const out = await geocode("שדרות רובע יזרעאל 42", fetcher);
+  assert.equal(out[0].name, "שדרות רובע יזרעאל 42");
+  assert.equal(asked.length, 1);
+});
+
+test("שד' and רחוב are written the way the map writes street names", async () => {
+  const { fetcher, asked } = photon({ "שדרות רובע יזרעאל 44": [house("44")], "הרצל 5 חדרה": [f(undefined, { street: "הרצל", housenumber: "5", city: "חדרה", type: "house" })] });
+  assert.equal((await geocode("שד' רובע יזרעאל 44", fetcher))[0].name, "שדרות רובע יזרעאל 44");
+  assert.equal((await geocode("רחוב הרצל 5 חדרה", fetcher))[0].name, "הרצל 5");
+  assert.deepEqual(asked, ["שדרות רובע יזרעאל 44", "הרצל 5 חדרה"]);
+});
+
+test("when the follow-up questions fail, the first answer is still shown", async () => {
+  const { fetcher } = photon({ "רובע יזרעאל 43": [quarter, haifaQuarter], "רובע יזרעאל": "fail" });
+  assert.deepEqual((await geocode("רובע יזרעאל 43", fetcher)).map((p) => p.name), ["רובע יזרעאל", "רובע נווה שאנן - יזרעאליה"]);
+});
+
+test("no street on the map: the first answer stays, after at most one more question", async () => {
+  const { fetcher, asked } = photon({ "קניון הזהב 3": [f("קניון הזהב", { city: "ראשון לציון" })] });
+  assert.deepEqual((await geocode("קניון הזהב 3", fetcher)).map((p) => p.name), ["קניון הזהב"]);
+  assert.equal(asked.length, 2);
+});
+
+test("house numbers are read with or without a letter, and a name without one asks once", async () => {
+  const { houseNumber } = await import("../server/geocode.mjs");
+  assert.equal(houseNumber("הרצל 42א חיפה"), "42א");
+  assert.equal(houseNumber("הרצל, 7"), "7");
+  assert.equal(houseNumber("קניון עזריאלי"), "");
+  const { fetcher, asked } = photon({ "קניון עזריאלי": [f("קניון עזריאלי", { city: "תל אביב-יפו" })] });
+  await geocode("קניון עזריאלי", fetcher);
+  assert.equal(asked.length, 1);
+});
