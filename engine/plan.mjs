@@ -68,6 +68,13 @@ function sweep(net, from, to, day, time, kinds, maxRides) {
 
   for (let k = 1; k <= maxRides && marked.size; k++) {
     const prev = rounds[k - 1].at;
+    // From a bus to a train takes the longer margin; everything else the usual one.
+    const margin = (s, l) => {
+      if (k === 1) return 0;
+      if (!RAIL.has(net.lines[l][0])) return CHANGE;
+      const before = rounds[k - 1], ride = before.ride.get(before.walk.get(s) ?? s);
+      return RAIL.has(net.lines[ride[0]][0]) ? CHANGE : TO_TRAIN;
+    };
     const round = { at: new Int32Array(n).fill(INF), ride: new Map(), walk: new Map() };
     rounds.push(round);
     const queue = new Map();
@@ -94,7 +101,7 @@ function sweep(net, from, to, day, time, kinds, maxRides) {
           }
         }
         if (!(flags & 1) && prev[s] !== INF) {
-          const ready = prev[s] + (k > 1 ? CHANGE : 0) - net.lineDep[p];
+          const ready = prev[s] + margin(s, l) - net.lineDep[p];
           if (start === INF || ready < start) {
             const next = nextStart(net, l, ready, day);
             if (next < start) { start = next; board = p; }
@@ -251,17 +258,46 @@ export function plan(net, { from, to, date, time, mode = "hybrid", limit = 5 }) 
   const starts = access(net, from, mode);
   const ends = access(net, to, mode);
   if (mode === "hybrid") {
-    // The train is the preference. The bus takes over only with no train, or one that takes over twice as long.
+    // The fastest way first, whatever it rides. A sensible route with a train stays on the list even when a bus beats it.
     const parts = hybridEnds(net, from, to);
+    const any = departures((t) => search(net, starts, ends, day, t, new Set(MODES.hybrid)), time, limit);
     const byTrain = departures((t) => viaTrain(net, parts, day, t), time, limit);
-    const soonest = Math.min(...search(net, starts, ends, day, time, FEEDER).map((j) => j.arrive));
-    if (byTrain.length && Math.min(...byTrain.map((j) => j.arrive)) - time <= (soonest - time) * 2 + 1800) {
-      return byTrain.map((j) => describe(net, j));
+    const kept = worthShowing([...any, ...byTrain].reduce(keepBest, []), limit);
+    const hasTrain = (j) => j.rides.some(([l]) => RAIL.has(net.lines[l][0]));
+    if (!kept.some(hasTrain)) {
+      const quickest = Math.min(...kept.map(took));
+      const train = byTrain.find((j) => hasTrain(j) && took(j) <= longest(quickest));
+      if (train) kept.splice(limit - 1, 1, train);
     }
+    return kept.sort(byArrival).map((j) => describe(net, j));
   }
   const kinds = new Set(MODES[mode]);
   return departures((t) => search(net, starts, ends, day, t, kinds), time, limit).map((j) => describe(net, j));
 }
+
+const took = (j) => j.arrive - j.depart;
+const longest = (quickest) => quickest * 1.5 + 1200;
+const byArrival = (a, b) => a.arrive - b.arrive || a.rides.length - b.rides.length;
+const keepBest = (kept, j) => (kept.some((o) => dominates(o, j)) ? kept : [...kept.filter((o) => !dominates(j, o)), j]);
+function worthShowing(list, limit) {
+  const quickest = Math.min(...list.map(took));
+  return list.filter((j) => took(j) <= longest(quickest)).sort(byArrival).slice(0, limit);
+}
+
+// Walking all the way: always offered when it is short, and a longer walk only when it beats every ride.
+export function walkOnly(net, from, to, time, trips) {
+  const point = (end) => {
+    if (!end.place) return { lat: end.lat, lon: end.lon };
+    const s = end.place.stops.reduce((a, b) => (net.stopWeight[b] > net.stopWeight[a] ? b : a));
+    return { lat: net.lat[s], lon: net.lon[s] };
+  };
+  const a = point(from), b = point(to), straight = metres(a.lat, a.lon, b.lat, b.lon), seconds = walkSeconds(straight);
+  const soonest = Math.min(...trips.map((t) => t.arrive));
+  if (straight < 30 || seconds > 5400 || (seconds > 1800 && time + seconds > soonest)) return null;
+  return { seconds, metres: Math.round(straight * 1.3), from: a, to: b, first: time + seconds <= soonest + 120, fastest: time + seconds <= soonest };
+}
+// A ride far longer than the walk is not an option anyone takes.
+export const beatsWalk = (walk) => (t) => !walk || t.arrive - t.depart <= walk.seconds * 2 + 600;
 
 // Asks again just after each departure, and keeps the ones worth showing.
 function departures(find, time, limit) {
@@ -270,18 +306,10 @@ function departures(find, time, limit) {
   for (let run = 0; run < 10 && kept.length < limit + 2; run++) {
     const found = find(t);
     if (!found.length) break;
-    for (const j of found) {
-      if (kept.some((o) => dominates(o, j))) continue;
-      kept = kept.filter((o) => !dominates(j, o));
-      kept.push(j);
-    }
+    kept = found.reduce(keepBest, kept);
     t = Math.min(...found.map((j) => j.depart)) + 60;
   }
-  const quickest = Math.min(...kept.map((j) => j.arrive - j.depart));
-  return kept
-    .filter((j) => j.arrive - j.depart <= quickest * 1.5 + 1200)
-    .sort((a, b) => a.arrive - b.arrive || a.rides.length - b.rides.length)
-    .slice(0, limit);
+  return worthShowing(kept, limit);
 }
 
 function describe(net, j) {

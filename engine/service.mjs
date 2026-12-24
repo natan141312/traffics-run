@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { findStreets, nearbyPlaces, parseNet, searchPlaces } from "./net.mjs";
-import { MODES, dayIndex, plan } from "./plan.mjs";
+import { MODES, beatsWalk, dayIndex, plan, walkOnly } from "./plan.mjs";
 
 let cached;
 const loadNet = () => (cached ??= parseNet(readFileSync(join(process.cwd(), "data", "net.bin.gz"))));
@@ -46,7 +46,10 @@ export function route({ from, to, date, time, mode = "hybrid" }, net = loadNet()
   }
   const day = dayIndex(net, when.date);
   if (day < 0 || day >= net.days) return { ...when, outOfRange: true, trips: [] };
-  return { ...when, trips: plan(net, { from: end(from), to: end(to), ...when, mode }) };
+  const ends = { from: end(from), to: end(to) };
+  const trips = plan(net, { ...ends, ...when, mode });
+  const walk = walkOnly(net, ends.from, ends.to, when.time, trips);
+  return { ...when, trips: trips.filter(beatsWalk(walk)), walk };
 }
 
 export const handler = (run) => (req, res) => {

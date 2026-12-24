@@ -27,3 +27,7 @@ export const turnTo = (shown, target) => shown + ((((target - shown) % 360) + 54
 
 export const mapsLink = (stop) =>
   `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${stop.lat},${stop.lon}`)}&travelmode=walking`;
+
+// The whole way on foot. Without a chosen start, Google Maps starts from the phone's own position.
+export const walkLink = ({ from, to }, chosen) =>
+  `https://www.google.com/maps/dir/?api=1${chosen ? `&origin=${encodeURIComponent(`${from.lat},${from.lon}`)}` : ""}&destination=${encodeURIComponent(`${to.lat},${to.lon}`)}&travelmode=walking`;

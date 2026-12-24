@@ -1,11 +1,12 @@
 import { art, emptyArt, icons } from "./icons.js";
 import { locate } from "./gps.js";
-import { compassHeading, distanceText, mapsLink, side, towards, turnTo } from "./walk.js";
+import { compassHeading, distanceText, mapsLink, side, towards, turnTo, walkLink } from "./walk.js";
 import * as account from "./account.js";
 import { dueAlert, shareText } from "./alerts.js";
 import { reasons } from "./why.js";
 import { swipeToDelete, withoutIndex } from "./swipe.js";
 import { liveText } from "./live.js";
+import { addRecent, matching, mergePlaces, placesScreens, samePlace } from "./places.js";
 
 const MODES = {
   moovit: { label: "מוביט", icon: "bus", what: "אוטובוסים", none: "לא נמצא מסלול באוטובוס בלבד." },
@@ -50,12 +51,13 @@ async function choosePhoto(file) {
 }
 const gmailLink = (email) => (/@(gmail|googlemail)\.com$/i.test(email.trim()) ? '<a class="ghost-btn" target="_blank" rel="noopener" href="https://mail.google.com/">פתיחת Gmail</a>' : "");
 const guestNote = () => (S.account === "ready" && !signedIn()
-  ? '<div class="guest"><p><b>אתה לא מחובר.</b> הכול עובד כרגיל, אבל מסלולים, חיפושים ונסיעה פעילה לא יישמרו אחרי סגירת האתר.</p><button type="button" class="text-btn" data-signin>כניסה</button></div>' : "");
+  ? '<div class="guest"><p><b>אתה לא מחובר.</b> הכול עובד כרגיל, אבל מסלולים, מקומות מועדפים, חיפושים ונסיעה פעילה לא יישמרו אחרי סגירת האתר.</p><button type="button" class="text-btn" data-signin>כניסה</button></div>' : "");
 
 const S = {
   view: "home", mode: "hybrid", from: null, to: null, when: null, result: null, trip: null,
   user: null, account: "loading", authMode: "login", routes: [],
   active: store.get("tr:active", null), recent: store.get("tr:recent", []), alerts: store.get("tr:alerts", false),
+  places: store.get("tr:places", []), place: null, placeEdit: null,
   avatar: store.get("tr:avatar", "logo"), badge: store.get("tr:badge", false), display: store.get("tr:display", null),
 };
 
@@ -150,6 +152,7 @@ function homeHtml() {
     </form>
   </section>
   <div class="page">
+    ${favourites.chipsHtml()}
     ${S.display ? "" : `<section class="first-run"><h2>איך נוח לך לראות?</h2>${displayButtons()}<p class="note">אפשר לשנות בכל רגע בפרופיל.</p></section>`}
     ${explain("כותבים מאיפה ולאן, ולוחצים ״חיפוש מסלול״. אפשר לבחור תחנה מהרשימה שנפתחת.")}
     ${!installed() || !S.alerts ? alertsHtml() : ""}
@@ -174,6 +177,7 @@ const whenText = () => (S.when ? `${dayName(S.when.date)} ${S.when.time}` : "י�
 
 function bindHome() {
   bindDisplay();
+  favourites.bindChips();
   $("#alertsBtn")?.addEventListener("click", enableAlerts);
   bindField("from");
   bindField("to");
@@ -215,7 +219,7 @@ function bindField(key) {
   let items = [], current = -1, ticket = 0, timer;
   const close = () => { list.hidden = true; input.setAttribute("aria-expanded", "false"); input.removeAttribute("aria-activedescendant"); current = -1; };
   const choose = (p) => {
-    S[key] = p.id ? { id: p.id, label: placeLabel(p) } : { lat: p.lat, lon: p.lon, label: p.detail ? `${p.name}, ${p.detail}` : p.name };
+    S[key] = p.place ? p.place : p.id ? { id: p.id, label: placeLabel(p) } : { lat: p.lat, lon: p.lon, label: p.detail ? `${p.name}, ${p.detail}` : p.name };
     input.value = S[key].label;
     ticket++;
     close();
@@ -226,19 +230,31 @@ function bindField(key) {
     [...list.children].forEach((li, n) => li.setAttribute("aria-selected", String(n === i)));
     if (i >= 0) { input.setAttribute("aria-activedescendant", `${key}-${i}`); list.children[i].scrollIntoView({ block: "nearest" }); }
   };
-  input.addEventListener("focus", () => input.select());
+  // Favourites by name, and all of them in an empty field.
+  const saved = (q) => (key === "place" ? [] : matching(S.places, q));
+  const savedRow = (p, i) => `<li id="${key}-${i}" role="option" aria-selected="false">${icons[p.kind] ?? icons.star}<span><b>${esc(p.name)}</b><small>${esc(p.place.label)}</small></span></li>`;
+  const showSaved = () => {
+    items = saved("");
+    if (!items.length) return close();
+    list.innerHTML = items.map(savedRow).join("");
+    list.hidden = false;
+    input.setAttribute("aria-expanded", "true");
+    current = -1;
+  };
+  input.addEventListener("focus", () => { input.select(); if (!input.value) showSaved(); });
   input.addEventListener("input", () => {
     S[key] = null;
     clearTimeout(timer);
     const q = input.value.trim(), mine = ++ticket;
+    if (!q) return showSaved();
     if (q.length < 2) return close();
     timer = setTimeout(async () => {
       let stopList = [], failed = false;
-      try { stopList = (await api("stops", { q, mode: S.mode })).places; } catch { failed = true; }
+      try { stopList = (await api("stops", { q, mode: key === "place" ? "hybrid" : S.mode })).places; } catch { failed = true; }
       if (mine !== ticket) return;
       const show = (places, busy) => {
-        items = [...stopList, ...places];
-        const rows = items.map((p, i) => `<li id="${key}-${i}" role="option" aria-selected="false">${p.id ? art(p.train ? "train" : "bus", 36) : icons.here}<span><b>${esc(p.name)}</b><small>${esc(p.id ? (p.train ? "תחנת רכבת" : p.city) : p.detail || "מקום")}</small></span></li>`).join("");
+        items = [...saved(q), ...stopList, ...places];
+        const rows = items.map((p, i) => (p.place ? savedRow(p, i) : `<li id="${key}-${i}" role="option" aria-selected="false">${p.id ? art(p.train ? "train" : "bus", 36) : icons.here}<span><b>${esc(p.name)}</b><small>${esc(p.id ? (p.train ? "תחנת רכבת" : p.city) : p.detail || "מקום")}</small></span></li>`)).join("");
         const note = busy ? "מחפש כתובות ועסקים…" : places.length ? "כתובות ועסקים: © תורמי OpenStreetMap. הטקסט שהוקלד נשלח לשירות החיפוש Photon." : items.length ? "" : failed ? "אין חיבור לשרת. נסה שוב." : "לא נמצאו תחנה, כתובת או עסק בשם הזה";
         list.innerHTML = rows + (note ? `<li class="empty" role="option" aria-disabled="true">${note}</li>` : "");
         list.hidden = false;
@@ -276,6 +292,47 @@ function useLocation() {
   );
 }
 
+// A favourite is one tap: from the place already chosen, otherwise from where the person is now.
+let goingTo = 0;
+function goTo(place) {
+  S.to = place;
+  const typed = $("#from")?.value.trim();
+  const here = S.from && !S.from.id && S.from.label === HERE;
+  if (!here && (S.from ? !samePlace(S.from, place) : typed)) return runSearch();
+  const mine = ++goingTo;
+  const failed = () => {
+    if (mine !== goingTo || S.view !== "home") return;
+    S.from = null;
+    render();
+    $("#searchError").textContent = "לא מצאנו את המיקום שלך. בוחרים מאיפה יוצאים, ולוחצים ״חיפוש מסלול״.";
+    $("#from").focus();
+  };
+  if (!navigator.geolocation) return failed();
+  toast("מאתר את המיקום שלך…");
+  navigator.geolocation.getCurrentPosition(({ coords }) => {
+    if (mine !== goingTo || S.view !== "home" || S.to !== place) return;
+    toast("");
+    S.from = { lat: coords.latitude, lon: coords.longitude, label: HERE, at: Date.now() };
+    runSearch();
+  }, () => { toast(""); failed(); }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 });
+}
+// Signed in, each person's places have their own key, so nobody else on this device sees them after signing out.
+const placesKey = () => `tr:places:${S.user.uid}`;
+function savePlaces(list) {
+  S.places = list;
+  if (!signedIn()) return store.set("tr:places", list);
+  try { localStorage.setItem(placesKey(), JSON.stringify(list)); } catch { toast("המכשיר לא הצליח לשמור את המקום."); }
+}
+function loadPlaces(wasIn) {
+  if (!signedIn()) { if (wasIn) S.places = store.get("tr:places", []); return; }
+  let own = [];
+  try { own = JSON.parse(localStorage.getItem(placesKey())) ?? []; } catch { /* start empty */ }
+  const guest = store.get("tr:places", []);
+  try { sessionStorage.removeItem("tr:places"); localStorage.removeItem("tr:places"); } catch { /* private mode */ }
+  savePlaces(mergePlaces(own, guest));
+}
+const favourites = placesScreens({ S, $, view, esc, icons, savePlaces, go, render, bindField, guestNote, goTo, HERE });
+
 let searchTicket = 0;
 async function runSearch() {
   // Text that was typed but not picked from the list: take it only when it names one clear place.
@@ -299,10 +356,8 @@ async function runSearch() {
     const [data] = await Promise.all([api("plan", { from: endBody(S.from), to: endBody(S.to), mode: S.mode, ...S.when }), seen]);
     if (mine !== searchTicket) return;
     S.result = data;
-    if (S.from.id && S.to.id) {
-      S.recent = [{ from: S.from, to: S.to }, ...S.recent.filter((r) => r.from.id !== S.from.id || r.to.id !== S.to.id)].slice(0, 5);
-      store.set("tr:recent", S.recent);
-    }
+    S.recent = addRecent(S.recent, S.from, S.to, HERE);
+    store.set("tr:recent", S.recent);
   } catch {
     if (mine !== searchTicket) return;
     S.result = { failed: true };
@@ -350,20 +405,25 @@ function resultsHtml() {
   const r = S.result ?? {};
   const head = `
     <section class="bar"><button type="button" class="icon-btn" data-back aria-label="חזרה לחיפוש">${icons.back}</button>
-      <div><h1>${esc(S.to?.label)}</h1><p>מ־${esc(S.from?.label)}</p></div></section>`;
+      <div><h1>${esc(S.to?.label)}</h1><p>מ־${esc(S.from?.label)}</p></div>${favourites.starHtml()}</section>`;
   const state = (title, text, action = "") => `${head}<div class="page"><div class="state">${emptyArt()}<h2>${title}</h2><p>${text}</p>${action}</div></div>`;
   if (r.loading) return `${head}<div class="page" aria-busy="true">${loader()}${'<div class="result ghost"></div>'.repeat(3)}</div>`;
   if (r.failed) return state("החיפוש לא הושלם", "לא הצלחנו להגיע לשרת. בדוק את החיבור ונסה שוב.", '<button type="button" class="primary" id="retryBtn">חיפוש מחדש</button>');
   if (r.outOfRange) return state("התאריך מחוץ ללוח", "יש לנו לוחות זמנים לשבועיים הקרובים בלבד. בחר תאריך קרוב יותר.");
+  if (!r.trips?.length && r.walk) return `${head}<div class="page">${walkCard(r.walk)}<p class="info">אין נסיעה שמתאימה לדרך הזאת.</p></div>`;
   if (!r.trips?.length) {
     const other = S.mode !== "hybrid" ? '<button type="button" class="primary" id="hybridBtn">חיפוש אוטובוס ורכבת יחד</button>' : "";
     return state(MODES[S.mode].none, `אין שירות לפי הלוח ב־12 השעות שאחרי ${dayName(r.date)} ${clock(r.time ?? 0)}. נסה שעה אחרת או תחנה קרובה.`, other);
   }
   if (S.mode === "hybrid") return hybridHtml(r, head);
   const quickest = Math.min(...r.trips.map((t) => t.arrive - t.depart));
-  return `${head}<div class="page"><p class="plan-tag">${icons.clock}לפי הלוח</p>${cardsHtml(r, 0, quickest)}
+  return `${head}<div class="page"><p class="plan-tag">${icons.clock}לפי הלוח</p>${r.walk?.first ? walkCard(r.walk) : ""}${cardsHtml(r, 0, quickest)}${r.walk && !r.walk.first ? walkCard(r.walk) : ""}
     <button type="button" class="ghost-btn" id="laterBtn">יציאות מאוחרות יותר</button></div>`;
 }
+// Walking all the way. The time is an estimate from the straight line, so it says so.
+const walkCard = (w) => `<section class="walk-only">${icons.walk}<div><h2>הליכה בלבד${w.fastest ? ' <span class="tag">הכי מהר</span>' : ""}</h2>
+  <p><b>כ־${minutes(w.seconds)} דק׳</b>, בערך ${distanceText(w.metres)}</p></div>
+  <a class="ghost-btn" target="_blank" rel="noopener" href="${esc(walkLink(w, S.from?.id || S.from?.label !== HERE))}">מסלול הליכה בגוגל מפות</a></section>`;
 function cardsHtml(r, first, quickest) {
   let shown = "";
   return r.trips.slice(first).map((t, n) => {
@@ -385,16 +445,19 @@ function cardsHtml(r, first, quickest) {
 // Hybrid answers with one complete route, drawn in full. Other departures come after it.
 function hybridHtml(r, head) {
   const t = withEnds(r.trips[0]);
-  const noTrain = !t.legs.some((l) => l.kind === "train");
+  const byTrain = (x) => x.legs.some((l) => l.kind === "train");
+  const other = r.trips.some(byTrain) ? "כאן האוטובוס מגיע קודם. מסלול עם רכבת מופיע למטה." : "כאן הדרך המתאימה היא בלי רכבת.";
   return `${head}<div class="page">
+    ${r.walk?.first ? `${walkCard(r.walk)}<h2 class="more">או בנסיעה</h2>` : ""}
     <p class="plan-tag">${icons.clock}${dayName(r.date, t.depart)}, לפי הלוח</p>
     ${summary(t)}
     ${whyHtml(t)}
     ${explain("״התחלת נסיעה״ פותחת את המסך שמלווה אותך בדרך. לחיצה על יציאה אחרת למטה מציגה אותה.")}
-    ${noTrain ? '<p class="info">אין רכבת מתאימה בשעה הזאת, אז כל הדרך באוטובוס.</p>' : ""}
+    ${byTrain(t) ? "" : `<p class="info">${other}</p>`}
     ${railHtml(tripRows(t), "ribbon")}
     ${tripActions(t)}
     ${r.trips.length > 1 ? `<h2 class="more">יציאות נוספות</h2>${cardsHtml(r, 1, 0)}` : ""}
+    ${r.walk && !r.walk.first ? walkCard(r.walk) : ""}
     <button type="button" class="ghost-btn" id="laterBtn">יציאות מאוחרות יותר</button></div>`;
 }
 const withEnds = (t) => ({ ...t, date: S.result.date, from: S.from, to: S.to, mode: S.mode });
@@ -402,6 +465,7 @@ const walkTotal = (t) => Math.round((t.walkIn + t.walkOut + t.legs.reduce((a, l)
 
 function bindResults() {
   bindBack();
+  favourites.bindStar();
   $("#retryBtn")?.addEventListener("click", runSearch);
   $("#hybridBtn")?.addEventListener("click", () => setMode("hybrid"));
   $("#laterBtn")?.addEventListener("click", () => {
@@ -1054,7 +1118,7 @@ function accountHtml() {
 
 const GOOGLE_G = `<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.700 1.2 9.200 3.600l6.900-6.9C35.900 2.400 30.500 0 24 0 14.600 0 6.500 5.400 2.600 13.200l8 6.2C12.400 13.700 17.700 9.500 24 9.500z"/><path fill="#4285F4" d="M47 24.500c0-1.600-.1-3.100-.4-4.500H24v9h12.900c-.6 3-2.300 5.500-4.800 7.200l7.7 6c4.500-4.200 7.200-10.400 7.200-17.700z"/><path fill="#FBBC05" d="M10.500 28.6c-.5-1.400-.8-3-.8-4.600s.3-3.2.8-4.6l-8-6.2C.9 16.500 0 20.100 0 24s.9 7.500 2.600 10.800z"/><path fill="#34A853" d="M24 48c6.500 0 11.900-2.100 15.900-5.800l-7.7-6c-2.2 1.5-4.900 2.300-8.200 2.3-6.3 0-11.6-4.200-13.5-9.9l-8 6.200C6.500 42.600 14.600 48 24 48z"/></svg>`;
 // What signing in adds.
-const perks = () => `<ul class="perks"><li>${icons.save}מסלולים שמורים</li><li>${icons.search}חיפושים אחרונים</li><li>${icons.active}נסיעה פעילה</li></ul>`;
+const perks = () => `<ul class="perks"><li>${icons.save}מסלולים שמורים</li><li>${icons.star}בית, עבודה ומקומות מועדפים</li><li>${icons.search}חיפושים אחרונים</li><li>${icons.active}נסיעה פעילה</li></ul>`;
 const THEMES = [["auto", "לפי השמש"], ["day", "יום"], ["night", "לילה"]];
 function settingsHtml() {
   const theme = store.get("tr:theme", "auto");
@@ -1151,6 +1215,7 @@ function renderFrame() {
 const VIEWS = {
   home: [homeHtml, bindHome], results: [resultsHtml, bindResults], trip: [tripHtml, bindTrip],
   active: [activeHtml, bindActive], account: [accountHtml, bindAccount], walk: [walkHtml, bindWalk],
+  places: [favourites.placesHtml, favourites.bindPlaces],
 };
 function render() {
   if (S.view !== "active") demo = null;
@@ -1224,8 +1289,10 @@ account.start({
   onVerified: (ok) => toast(ok ? "המייל אומת. אפשר להתחיל." : "קישור האימות כבר לא בתוקף. התחבר ובקש מייל חדש."),
   onUser(user) {
     const entered = !S.user?.emailVerified && user?.emailVerified && S.account === "ready";
+    const wasIn = signedIn();
     S.user = user;
     S.account = "ready";
+    loadPlaces(wasIn);
     store.set("tr:active", S.active);
     store.set("tr:recent", S.recent);
     store.set("tr:alerts", S.alerts);

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { prepare, searchPlaces, normalize } from "../engine/net.mjs";
-import { plan } from "../engine/plan.mjs";
+import { beatsWalk, plan, walkOnly } from "../engine/plan.mjs";
 
 const H = 3600;
 // stops: [name, city, lat, lon]; lines: { kind, line, stops: [[stop, seconds, flags?]], trips: [[start, mask]] }
@@ -90,14 +90,18 @@ const hybridNet = (trains = [[9.5 * H, ALL], [10.5 * H, ALL]]) => makeNet(towns,
   { line: "846", stops: [[0, 0], [5, 2.5 * H]], trips: [[7.25 * H, ALL]] }, // direct bus, arrives first
 ]);
 
-test("hybrid is one route, bus then train then bus, even when a direct bus is earlier", () => {
-  const [j] = ask(hybridNet(), "א", "ה", 7 * H);
+const railTrip = (js) => js.find((j) => j.legs.some((l) => l.kind === "train"));
+
+test("hybrid: the fastest way comes first, and the route with a train stays on the list", () => {
+  const js = ask(hybridNet(), "א", "ה", 7 * H);
+  assert.deepEqual(js[0].legs.map((l) => l.line), ["846"]);
+  const j = railTrip(js);
   assert.deepEqual(j.legs.map((l) => l.line || l.kind), ["361", "train", "18"]);
   assert.equal(j.legs.at(-1).stops.at(-1).name, "ה");
 });
 
 test("hybrid leaves as late as the same train allows", () => {
-  assert.equal(ask(hybridNet(), "א", "ה", 7 * H)[0].depart, 8 * H);
+  assert.equal(railTrip(ask(hybridNet(), "א", "ה", 7 * H)).depart, 8 * H);
 });
 
 test("hybrid without a train that day still gives a full route by bus", () => {
@@ -107,4 +111,22 @@ test("hybrid without a train that day still gives a full route by bus", () => {
 
 test("bus mode never includes a train", () => {
   assert.deepEqual(ask(hybridNet(), "א", "ה", 7 * H, { mode: "moovit" })[0].legs.map((l) => l.line), ["846"]);
+});
+
+test("a short walk is offered, a long one only when it beats every ride", () => {
+  const net = makeNet(stops, []), a = { lat: 32.0753, lon: 34.7748 };
+  const near = walkOnly(net, a, { lat: 32.079, lon: 34.7765 }, 8 * H, [{ arrive: 9 * H }]);
+  assert.equal(Math.round(near.seconds / 60), 8);
+  assert.equal(near.first, true);
+  assert.equal(walkOnly(net, a, { lat: 32.079, lon: 34.7765 }, 8 * H, [{ arrive: 8 * H + 240 }]).first, false);
+  const far = { lat: 32.105, lon: 34.78 }; // about 57 minutes
+  assert.equal(walkOnly(net, a, far, 8 * H, [{ arrive: 8.5 * H }]), null);
+  assert.equal(walkOnly(net, a, far, 8 * H, []).first, true);
+  assert.equal(walkOnly(net, a, { lat: 32.8, lon: 35 }, 8 * H, []), null);
+});
+
+test("a ride far longer than the walk is dropped", () => {
+  assert.equal(beatsWalk({ seconds: 460 })({ depart: 0, arrive: 2460 }), false);
+  assert.equal(beatsWalk({ seconds: 460 })({ depart: 0, arrive: 600 }), true);
+  assert.equal(beatsWalk(null)({ depart: 0, arrive: 9999 }), true);
 });
