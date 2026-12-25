@@ -105,7 +105,7 @@ When the context is about half full, or a phase ends: update this file, commit, 
 - Address: https://trafficrun.vercel.app (23.12, added to Vercel and Firebase authorized domains). The old traffics-run.vercel.app still works. traffic-run.vercel.app belongs to someone else.
 
 ## Address and business search (23.12)
-- `api/places` -> `server/geocode.mjs` -> Photon (OpenStreetMap, free, no key, fair use, no availability guarantee). Address endpoints cannot be saved or kept in recents (no stop id). Coordinates are accepted only inside Israel.
+- (Since 25.12 only the backup, see "Our own places database".) `api/places` -> `server/geocode.mjs` -> Photon (OpenStreetMap, free, no key, fair use, no availability guarantee). Address endpoints cannot be saved or kept in recents (no stop id). Coordinates are accepted only inside Israel.
 - Google sign-in shows "The requested action is invalid" on hosts missing from Firebase authorized domains (seen: traffics-run-redesign.vercel.app).
 
 ## Live times, own position and the way to the stop (24.12) — published on the owner's request
@@ -131,3 +131,10 @@ When the context is about half full, or a phase ends: update this file, commit, 
 - `guideHtml` and `drawWalk` serve both the trip screen and the full walking screen. At the stop they switch by themselves to the wait ("מגיע בעוד", "מגיע עכשיו").
 - `data/platforms.json`: numbered train platforms from OpenStreetMap, made by `tools/build_platforms.mjs`. Bus platforms of one station share one official point.
 - `newVersion` reloads an app left open on old code, only from the trip screen or an empty search screen.
+
+## Our own places database (25.12) — connected at the owner's request
+- `api/places` -> `server/places.mjs` -> `data/places.sqlite` through `server/places-db.mjs` (built-in `node:sqlite`, server only, never sent to the phone). Photon (`server/geocode.mjs`) is asked only when the database has no full match or lacks the house number, and answers alone if the database cannot be opened.
+- About 41,000 streets, 174,000 house numbers, 168,000 businesses and institutions. A house number that is missing is placed between its neighbours and marked "מיקום משוער לפי הרחוב". Gaps: streets in many Arab towns, house numbers outside the big cities.
+- Sources and licences: OpenStreetMap contributors (ODbL), Overture Maps (CDLA-Permissive, ODbL), the Population Authority street list, Ministry of Transport stop names. The credit under the search results must stay; the database itself is under ODbL.
+- Built 24.12.2026. The build scripts and the report are in the owner's project files, `traffic-run-places/`. Each refresh adds about 47 MB to git history, so refresh rarely.
+- Roll back: publish `main` as of f8d413d.

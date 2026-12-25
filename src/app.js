@@ -257,7 +257,7 @@ function bindField(key) {
       const show = (places, busy) => {
         items = [...saved(q), ...stopList, ...places];
         const rows = items.map((p, i) => (p.place ? savedRow(p, i) : `<li id="${key}-${i}" role="option" aria-selected="false">${p.id ? art(p.train ? "train" : "bus", 36) : icons.here}<span><b>${esc(p.name)}</b><small>${esc(p.id ? (p.train ? "תחנת רכבת" : p.city) : p.detail || "מקום")}</small></span></li>`)).join("");
-        const note = busy ? "מחפש כתובות ועסקים…" : places.length ? "כתובות ועסקים: © תורמי OpenStreetMap. הטקסט שהוקלד נשלח לשירות החיפוש Photon." : items.length ? "" : failed ? "אין חיבור לשרת. נסה שוב." : "לא נמצאו תחנה, כתובת או עסק בשם הזה";
+        const note = busy ? "מחפש כתובות ועסקים…" : places.length ? "כתובות ועסקים: © תורמי OpenStreetMap, Overture Maps Foundation. כשאין אצלנו תוצאה מדויקת, הטקסט שהוקלד נשלח לשירות החיפוש Photon." : items.length ? "" : failed ? "אין חיבור לשרת. נסה שוב." : "לא נמצאו תחנה, כתובת או עסק בשם הזה";
         list.innerHTML = rows + (note ? `<li class="empty" role="option" aria-disabled="true">${note}</li>` : "");
         list.hidden = false;
         input.setAttribute("aria-expanded", "true");
