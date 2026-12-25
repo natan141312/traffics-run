@@ -121,3 +121,13 @@ When the context is about half full, or a phase ends: update this file, commit, 
 - The walking card shows an estimate; a tap asks `api/walk` for the street route and map.
 - `src/places.js` (tested): home, work and other places. On this device only: guests until the site is closed, signed in under `tr:places:<uid>`. Not synced between devices: that needs a Firestore rule. Recent searches now keep addresses too, never the person's own position.
 - Not checked: a real phone, a real signed-in account.
+
+## Photo of the stop sign (24.12, published 25.12 with the owner's yes)
+- `src/sign.js` reads the number with Tesseract (Apache-2.0, bundled in `src/vendor/ocr`, about 7 MB, loaded on the first photo only). The photo stays on the phone.
+- `checkSign` compares the number with the trip's stop, the stops around it, and the position. Checked on made-up signs only, not on photos of real ones.
+
+## Trip map and a position that restarts itself (24.12, published 25.12 with the owner's yes)
+- `keepGps` does what leaving and entering the app did: a new watch on every return, one more question after 5 quiet seconds, a restart after 15. A denial that a phone sends around leaving the app no longer switches the position off (`refusal` in `src/gps.js`).
+- `guideHtml` and `drawWalk` serve both the trip screen and the full walking screen. At the stop they switch by themselves to the wait ("מגיע בעוד", "מגיע עכשיו").
+- `data/platforms.json`: numbered train platforms from OpenStreetMap, made by `tools/build_platforms.mjs`. Bus platforms of one station share one official point.
+- `newVersion` reloads an app left open on old code, only from the trip screen or an empty search screen.

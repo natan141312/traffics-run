@@ -1,5 +1,6 @@
 // A small map of the way to the stop. OpenStreetMap tiles for the few squares on screen, the route and two marks over them.
 // It fits itself around the person and the stop, and moves only when one of them would leave the frame.
+const NONE = [];
 const SIZE = 256, EDGE = 34, TOP_ZOOM = 18;
 const NS = "http://www.w3.org/2000/svg";
 
@@ -38,7 +39,7 @@ function badge(x, y, text, name) {
   return [shape("rect", { class: name, x: x - width / 2, y: y - 11, width, height: 22, rx: 5 }), label];
 }
 
-export function drawMap(box, { fix, stop, points, next = 0, heading = null, sign = "", platforms = [] }) {
+export function drawMap(box, { fix, stop, points, next = 0, heading = null, sign = "", platforms = NONE }) {
   box.hidden = false;
   const width = box.clientWidth, height = box.clientHeight;
   if (!width) return;
