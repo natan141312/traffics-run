@@ -2,6 +2,7 @@ import { art, emptyArt, icons } from "./icons.js";
 import { locate, quiet, readAt, refusal } from "./gps.js";
 import { along, atStop, compassHeading, distanceText, inStation, mapsLink, nextStep, side, towards, turnTo, walkLink, wrongStop, waitText } from "./walk.js";
 import { checkSign, readSign } from "./sign.js";
+import { onBoard, platformText, platformsAt } from "./rail.js";
 import { drawMap } from "./map.js";
 import * as account from "./account.js";
 import { dueAlert, shareText } from "./alerts.js";
@@ -548,7 +549,10 @@ function railHtml(rows, look = "") {
 const where = (leg, stop) => (leg.kind === "train" ? `תחנת הרכבת ${esc(stop.name)}` : esc(stop.name));
 const platform = (stop) => (stop.platform ? `רציף ${esc(stop.platform)}` : "");
 // The number on the sign at the stop. Trips stored before it was kept have none.
-const stopNo = (stop) => (stop.code ? `<span class="stop-no">תחנה ${esc(stop.code)}</span>` : "");
+// Train stations show no such number, so there it is left out.
+const stopNo = (stop, leg) => (stop.code && leg?.kind !== "train" ? `<span class="stop-no">תחנה ${esc(stop.code)}</span>` : "");
+// Where to board a train: what the board in the station says, and the platform as far as it is known.
+const boardHtml = (leg) => (leg.kind === "train" ? `<span class="rail-sign"><small>חפש בשלט</small><b>${esc(onBoard(leg))}</b><span>${esc(platformText(leg.stops[0]))}</span>${platformsAt(leg.stops[0]).platform ? "" : '<a href="https://www.rail.co.il/" target="_blank" rel="noopener">לראות את הרציף באתר רכבת ישראל</a>'}</span>` : "");
 const tag = (word, kind = "") => `<em class="do-tag ${kind}">${word}</em>`;
 const walkRow = (sec, leg) => ({ walk: leg, seg: "walk", body: `<p class="ride">${icons.walk}הליכה, ${minutes(sec)} דק׳</p>` });
 
@@ -558,19 +562,20 @@ function tripRows(t) {
   t.legs.forEach((leg, i) => {
     const first = leg.stops[0], last = leg.stops.at(-1), mid = leg.stops.slice(1, -1);
     const next = t.legs[i + 1];
-    if (!i || leg.walkBefore >= 60) rows.push({ board: i, node: "board", time: clock(leg.depart), title: where(leg, first), text: tag(i ? "עולים שוב" : "עולים") + stopNo(first) + (platform(first) ? `<span class="stop-no">${platform(first)}</span>` : "") });
+    if (!i || leg.walkBefore >= 60) rows.push({ board: i, node: "board", time: clock(leg.depart), title: where(leg, first), text: tag(i ? "עולים שוב" : "עולים") + stopNo(first, leg) + (platform(first) ? `<span class="stop-no">${platform(first)}</span>` : "") + boardHtml(leg) });
     const count = `${leg.stops.length - 1} ${leg.stops.length === 2 ? "תחנה" : "תחנות"}, ${duration(leg.arrive - leg.depart)}`;
     rows.push({ ride: i, seg: leg.kind, body: `<p class="ride">${lineChip(leg)}<span>${leg.headsign ? `לכיוון ${esc(leg.headsign)}` : KINDS[leg.kind]}</span></p>
       <p class="op">${esc(leg.operator)}</p>
       ${mid.length ? `<details><summary>${count}</summary><ul>${mid.map((s) => `<li><time>${clock(s.time)}</time>${esc(s.name)}</li>`).join("")}</ul></details>` : `<p class="op">${count}</p>`}` });
     if (next && next.walkBefore < 60) {
       const wait = minutes(next.depart - leg.arrive);
-      const to = next.stops[0], same = last.code === to.code;
+      const to = next.stops[0], same = last.code === to.code, trains = leg.kind === "train" && next.kind === "train";
       rows.push({ board: i + 1, node: "change", time: clock(leg.arrive), title: where(leg, last), text: tag(`מחליפים, ${wait} דק׳`, "change")
-        + (same ? stopNo(last) : `<span class="stop-no">יורדים בתחנה ${esc(last.code)}</span><span class="stop-no">עולים בתחנה ${esc(to.code)}</span>`)
-        + (platform(to) ? `<span class="stop-no">${platform(to)}</span>` : "") + `<small>ממשיכים ב־${clock(next.depart)}</small>` });
+        + (trains ? `<span class="from-to">מהרכבת ל${esc(leg.headsign)} לרכבת ל${esc(next.headsign)}</span>`
+          : same ? stopNo(last, leg) : `${leg.kind === "train" ? "" : `<span class="stop-no">יורדים בתחנה ${esc(last.code)}</span>`}${next.kind === "train" ? "" : `<span class="stop-no">עולים בתחנה ${esc(to.code)}</span>`}`)
+        + (platform(to) ? `<span class="stop-no">${platform(to)}</span>` : "") + boardHtml(next) + `<small>ממשיכים ב־${clock(next.depart)}</small>` });
     } else {
-      rows.push({ node: "alight", time: clock(leg.arrive), title: where(leg, last), text: tag(next ? "יורדים, ממשיכים ברגל" : "יורדים", "off") + stopNo(last) });
+      rows.push({ node: "alight", time: clock(leg.arrive), title: where(leg, last), text: tag(next ? "יורדים, ממשיכים ברגל" : "יורדים", "off") + stopNo(last, leg) });
       if (next) rows.push(walkRow(next.walkBefore, i + 1));
     }
   });
@@ -657,10 +662,11 @@ function activeHtml() {
       <img class="step-art" src="/art/${t.aboard ? (next ? "swap" : "alight") : "board"}.webp" alt=""/>
       <p class="do">${t.aboard ? "יורדים ב" : "עולים ב"}</p>
       <h2>${where(leg, stop)}</h2>
-      ${stopNo(stop)}
+      ${stopNo(stop, leg)}
       <p class="step-time"><b>${clock(time)}</b><span><span id="stepUntil">${untilText(t, time)}</span></span></p>
       ${liveHtml()}
       <div class="step-line">${lineChip(leg)}<span>${t.aboard ? `${rides === 1 ? "תחנה אחת" : `${rides} תחנות`} מהעלייה` : leg.headsign ? `לכיוון ${esc(leg.headsign)}` : ""}</span>${platform(stop) ? `<b class="plat">${platform(stop)}</b>` : ""}</div>
+      ${t.aboard ? "" : boardHtml(leg)}
       ${!t.aboard && walk >= 60 ? `<p class="hint">${icons.walk}${minutes(walk)} דק׳ הליכה עד התחנה</p>` : ""}
       ${t.aboard && rides > 1 ? `<p class="hint">התחנה שלפני: ${esc(leg.stops.at(-2).name)}</p>` : ""}
     </section>
@@ -669,7 +675,7 @@ function activeHtml() {
     ${alertsHtml()}
     <button type="button" class="confirm ${t.aboard ? "yes" : "no"}" id="aboardBtn" aria-pressed="${t.aboard}">${t.aboard ? icons.check : ""}עליתי</button>
     ${t.aboard ? '<button type="button" class="primary" id="offBtn">ירדתי</button>' : ""}
-    ${next ? `<p class="next">אחר כך: ${lineChip(next)} ב־${clock(next.depart)} מ${where(next, next.stops[0])} ${stopNo(next.stops[0])}</p>` : ""}
+    ${next ? `<p class="next">אחר כך: ${lineChip(next)} ב־${clock(next.depart)} מ${where(next, next.stops[0])} ${stopNo(next.stops[0], next)}</p>${boardHtml(next)}` : ""}
     ${guestNote()}<p class="note">״עליתי״ ו״ירדתי״ מסומנים רק על ידך.</p>
     ${liveRail(t)}
     ${shareLink(t)}
@@ -792,9 +798,9 @@ function liveRows(t) {
     const next = t.legs[i + 1];
     leg.stops.forEach((s, n) => {
       const last = n === leg.stops.length - 1;
-      if (!n) rows.push(stop(leg.kind, i, s, i ? "change" : "board", where(leg, s), [lineChip(leg), platform(s), stopNo(s)].filter(Boolean).join(" ")));
+      if (!n) rows.push(stop(leg.kind, i, s, i ? "change" : "board", where(leg, s), [lineChip(leg), platform(s), stopNo(s, leg), boardHtml(leg)].filter(Boolean).join(" ")));
       else if (!last) rows.push(stop(leg.kind, i, s, "pass", esc(s.name)));
-      else rows.push(stop(next || t.walkOut >= 60 ? "walk" : "", i, s, next ? "change" : "alight", where(leg, s), (next ? "מחליפים" : "יורדים כאן") + stopNo(s)));
+      else rows.push(stop(next || t.walkOut >= 60 ? "walk" : "", i, s, next ? "change" : "alight", where(leg, s), (next ? "מחליפים" : "יורדים כאן") + stopNo(s, leg)));
     });
   });
   if (t.walkOut >= 60) rows.push({ node: "end", at: t.arrive, leg: t.legs.length, time: clock(t.arrive), title: esc(t.to.label), to: "" });
@@ -1054,7 +1060,7 @@ const sign = { key: null, busy: false, result: null };
 const camera = Object.assign(document.createElement("input"), { type: "file", accept: "image/*" });
 camera.setAttribute("capture", "environment");
 const signKey = (t) => `${tripId(t)}:${t.leg}`;
-const signHtml = (t, stop) => (!stop.code ? "" : `<button type="button" class="ghost-btn" id="signBtn" ${sign.busy ? "disabled" : ""}>${sign.busy ? "קורא את השלט…" : "צילום שלט התחנה"}</button>
+const signHtml = (t, stop) => (!stop.code || t.legs[t.leg]?.kind === "train" ? "" : `<button type="button" class="ghost-btn" id="signBtn" ${sign.busy ? "disabled" : ""}>${sign.busy ? "קורא את השלט…" : "צילום שלט התחנה"}</button>
     ${sign.result && sign.key === signKey(t) ? `<p class="sign-result ${sign.result.ok === true ? "yes" : sign.result.ok === false ? "no" : ""}" role="status">${esc(sign.result.text)}</p>` : ""}`);
 camera.addEventListener("change", async () => {
   const file = camera.files[0], t = S.active, stop = walkStop(t);
@@ -1079,7 +1085,7 @@ function walkHtml() {
     <section class="title"><button type="button" class="icon-btn" data-back aria-label="חזרה לנסיעה">${icons.back}</button><h1 id="walkTitle">לך לתחנה</h1></section>
     <section class="walk-stop">
       <h2>${where(leg, stop)}</h2>
-      <p>${stopNo(stop)}${platform(stop) ? `<b class="plat">${platform(stop)}</b>` : ""}</p>
+      <p>${stopNo(stop, leg)}${platform(stop) ? `<b class="plat">${platform(stop)}</b>` : ""}</p>${boardHtml(leg)}
       <p class="step-line">${lineChip(leg)}<span>יוצא ב־${clock(leg.depart)}, <span id="stepUntil">${untilText(t, leg.depart)}</span></span></p>
       ${liveHtml()}
     </section>

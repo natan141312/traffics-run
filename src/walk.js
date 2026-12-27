@@ -1,4 +1,6 @@
 // The way to a stop as a straight line: distance, compass bearing and the phone's heading. Pure.
+import { onBoard, platformsAt, platformText } from "./rail.js";
+
 const RAD = Math.PI / 180;
 const SIDES = ["צפון", "צפון־מזרח", "מזרח", "דרום־מזרח", "דרום", "דרום־מערב", "מערב", "צפון־מערב"];
 
@@ -71,7 +73,7 @@ export const waitText = (until) => (until === "עכשיו" ? "מגיע עכשי�
 export function atStop(leg, stop) {
   const line = leg.kind === "train" ? `הרכבת לכיוון ${leg.headsign}` : `קו ${leg.line}${leg.headsign ? ` לכיוון ${leg.headsign}` : ""}`;
   if (!inStation(leg, stop)) return { title: "אתה במקום הנכון, חכה כאן", facts: [stop.code && `תחנה ${stop.code}`, line].filter(Boolean), how: stop.code ? "ודא שזה המספר שעל השלט." : "" };
-  if (!stop.platform) return { title: "הגעת לתחנת הרכבת", facts: [line], how: "מספר הרציף לא מופיע בנתונים הרשמיים. הוא כתוב בשלט האלקטרוני שבכניסה." };
+  if (!stop.platform) return { title: "הגעת לתחנת הרכבת", facts: [leg.kind === "train" && leg.depart !== undefined ? `בשלט: ${onBoard(leg)}` : line], how: platformsAt(stop).platform ? platformText(stop) : "מספר הרציף לא מופיע בנתונים הרשמיים. הוא כתוב בשלט האלקטרוני, ליד השעה והיעד." };
   const floor = /קומה\s*(\d+)/.exec(stop.name)?.[1];
   return {
     title: `הגעת לתחנה. עכשיו ל${floor ? `קומה ${floor}, ` : ""}רציף ${stop.platform}`, facts: [floor && `קומה ${floor}`, `רציף ${stop.platform}`, line].filter(Boolean),

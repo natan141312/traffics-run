@@ -214,6 +214,12 @@ details time{color:var(--soft)}
 .step-line{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px}
 .step-line .chip{font-size:1.15rem;min-height:36px}
 .plat{margin-inline-start:auto;padding:4px 12px;border-radius:7px;background:var(--change);color:#0A122B}
+.rail-sign{display:grid;gap:2px;margin-top:6px;padding:8px 12px;border-radius:12px;background:#10131c;color:#ffc83d;text-align:start}
+.rail-sign small{color:#c9cfdd}
+.rail-sign b{font-size:1.1rem}
+.rail-sign span{color:#fff;font-size:.95rem}
+.rail-sign a{color:#9ecbff;padding:6px 0}
+.from-to{display:block;font-weight:700}
 .hint{display:flex;align-items:center;gap:6px;color:var(--soft)}
 .hint svg{width:19px;height:19px}
 .walk{text-align:center;gap:6px;padding-top:10px}

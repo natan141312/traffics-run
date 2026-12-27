@@ -138,3 +138,8 @@ When the context is about half full, or a phase ends: update this file, commit, 
 - Sources and licences: OpenStreetMap contributors (ODbL), Overture Maps (CDLA-Permissive, ODbL), the Population Authority street list, Ministry of Transport stop names. The credit under the search results must stay; the database itself is under ODbL.
 - Built 24.12.2026. The build scripts and the report are in the owner's project files, `traffic-run-places/`. Each refresh adds about 47 MB to git history, so refresh rarely.
 - Roll back: publish `main` as of f8d413d.
+
+## Train platforms (27.12)
+- The owner says a platform is a must. No version of this app ever had one for trains: the official timetable (GTFS) leaves it empty.
+- Israel Railways shows platforms on its own site only. In 9/2026 it threatened to sue the Better Rail app over direct use of its API, so its API is not used here. The Ministry's SIRI feed has the field `ArrivalPlatformName`; it needs a key and a fixed address.
+- Until then `src/rail.js` shows how the station's board names the train, the platforms there are (OpenStreetMap, only where the list is complete), the platform itself where there is only one, and a link to the railway's site. It is worked out from the station code, so stored trips have it too. No platform is ever guessed.
