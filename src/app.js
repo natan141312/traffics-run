@@ -2,7 +2,7 @@ import { art, emptyArt, icons } from "./icons.js";
 import { locate, quiet, readAt, refusal } from "./gps.js";
 import { along, atStop, compassHeading, distanceText, inStation, mapsLink, nextStep, side, towards, turnTo, walkLink, wrongStop, waitText } from "./walk.js";
 import { checkSign, readSign } from "./sign.js";
-import { onBoard, platformText, platformsAt } from "./rail.js";
+import { onBoard, platformText, platformsAt, viaText } from "./rail.js";
 import { drawMap } from "./map.js";
 import * as account from "./account.js";
 import { dueAlert, shareText } from "./alerts.js";
@@ -88,7 +88,7 @@ function dayName(date, sec = 0) {
 }
 const summary = (t) => `<section class="summary"><p class="big-times"><b>${clock(t.depart)}</b><i aria-hidden="true"></i><span class="sr">עד</span><b>${clock(t.arrive)}</b><span>${duration(t.arrive - t.depart)}</span></p>
   <p class="legs">${t.legs.map(lineChip).join('<span class="then" aria-hidden="true">←</span>')}</p></section>`;
-const lineChip = (leg) => `<span class="chip ${leg.kind}">${icons[leg.kind]}<b>${leg.line ? esc(leg.line) : KINDS[leg.kind]}</b></span>`;
+const lineChip = (leg) => `<span class="chip ${leg.kind}">${icons[leg.kind]}<b>${esc(leg.line || KINDS[leg.kind])}</b></span>`;
 
 let toastTimer;
 function toast(text) {
@@ -495,6 +495,7 @@ function cardsHtml(r, first, quickest) {
       <span class="dur"><b>${duration(t.arrive - t.depart)}</b>${tag}</span>
       ${stripHtml(t)}
       <span class="legs">${t.legs.map(lineChip).join("")}</span>
+      ${trainsHtml(t)}
       <span class="meta">${changes(t.transfers)}${walkTotal(t) ? `, ${walkTotal(t)} דק׳ הליכה` : ""}</span>
     </button>`;
   }).join("");
@@ -549,8 +550,13 @@ function railHtml(rows, look = "") {
 const where = (leg, stop) => (leg.kind === "train" ? `תחנת הרכבת ${esc(stop.name)}` : esc(stop.name));
 const platform = (stop) => (stop.platform ? `רציף ${esc(stop.platform)}` : "");
 // The number on the sign at the stop. Trips stored before it was kept have none.
-// Train stations show no such number, so there it is left out.
-const stopNo = (stop, leg) => (stop.code && leg?.kind !== "train" ? `<span class="stop-no">תחנה ${esc(stop.code)}</span>` : "");
+// At a train station no sign shows it, so there it is a side detail.
+const stopNo = (stop, leg) => (!stop.code ? "" : leg?.kind === "train" ? `<span class="station-no">מספר תחנה ${esc(stop.code)}</span>` : `<span class="stop-no">תחנה ${esc(stop.code)}</span>`);
+// The way of a train: every station until getting off.
+const viaHtml = (leg) => (leg.kind === "train" ? `<span class="via">${esc(viaText(leg))}</span>` : "");
+// The trains of a result, each by its last station, boarding and getting off.
+const trainsHtml = (t) => t.legs.filter((l) => l.kind === "train").map((l) => `<span class="train-line"><b>רכבת לכיוון ${esc(l.headsign)}</b>
+      <span>${clock(l.depart)} ${esc(l.stops[0].name)} ${stopNo(l.stops[0], l)}</span><span>${clock(l.arrive)} ${esc(l.stops.at(-1).name)} ${stopNo(l.stops.at(-1), l)}</span>${viaHtml(l)}</span>`).join("");
 // Where to board a train: what the board in the station says, and the platform as far as it is known.
 const boardHtml = (leg) => (leg.kind === "train" ? `<span class="rail-sign"><small>חפש בשלט</small><b>${esc(onBoard(leg))}</b><span>${esc(platformText(leg.stops[0]))}</span>${platformsAt(leg.stops[0]).platform ? "" : '<a href="https://www.rail.co.il/" target="_blank" rel="noopener">לראות את הרציף באתר רכבת ישראל</a>'}</span>` : "");
 const tag = (word, kind = "") => `<em class="do-tag ${kind}">${word}</em>`;
@@ -566,12 +572,12 @@ function tripRows(t) {
     const count = `${leg.stops.length - 1} ${leg.stops.length === 2 ? "תחנה" : "תחנות"}, ${duration(leg.arrive - leg.depart)}`;
     rows.push({ ride: i, seg: leg.kind, body: `<p class="ride">${lineChip(leg)}<span>${leg.headsign ? `לכיוון ${esc(leg.headsign)}` : KINDS[leg.kind]}</span></p>
       <p class="op">${esc(leg.operator)}</p>
-      ${mid.length ? `<details><summary>${count}</summary><ul>${mid.map((s) => `<li><time>${clock(s.time)}</time>${esc(s.name)}</li>`).join("")}</ul></details>` : `<p class="op">${count}</p>`}` });
+      ${mid.length ? `<details ${leg.kind === "train" ? "open" : ""}><summary>${count}</summary><ul>${mid.map((s) => `<li><time>${clock(s.time)}</time>${esc(s.name)}</li>`).join("")}</ul></details>` : `<p class="op">${count}</p>`}` });
     if (next && next.walkBefore < 60) {
       const wait = minutes(next.depart - leg.arrive);
       const to = next.stops[0], same = last.code === to.code, trains = leg.kind === "train" && next.kind === "train";
       rows.push({ board: i + 1, node: "change", time: clock(leg.arrive), title: where(leg, last), text: tag(`מחליפים, ${wait} דק׳`, "change")
-        + (trains ? `<span class="from-to">מהרכבת ל${esc(leg.headsign)} לרכבת ל${esc(next.headsign)}</span>`
+        + (trains ? `<span class="from-to">יורדים מהרכבת לכיוון ${esc(leg.headsign)}, עולים על הרכבת לכיוון ${esc(next.headsign)}</span>${stopNo(last, leg)}`
           : same ? stopNo(last, leg) : `${leg.kind === "train" ? "" : `<span class="stop-no">יורדים בתחנה ${esc(last.code)}</span>`}${next.kind === "train" ? "" : `<span class="stop-no">עולים בתחנה ${esc(to.code)}</span>`}`)
         + (platform(to) ? `<span class="stop-no">${platform(to)}</span>` : "") + boardHtml(next) + `<small>ממשיכים ב־${clock(next.depart)}</small>` });
     } else {
@@ -667,6 +673,7 @@ function activeHtml() {
       ${liveHtml()}
       <div class="step-line">${lineChip(leg)}<span>${t.aboard ? `${rides === 1 ? "תחנה אחת" : `${rides} תחנות`} מהעלייה` : leg.headsign ? `לכיוון ${esc(leg.headsign)}` : ""}</span>${platform(stop) ? `<b class="plat">${platform(stop)}</b>` : ""}</div>
       ${t.aboard ? "" : boardHtml(leg)}
+      ${viaHtml(leg)}
       ${!t.aboard && walk >= 60 ? `<p class="hint">${icons.walk}${minutes(walk)} דק׳ הליכה עד התחנה</p>` : ""}
       ${t.aboard && rides > 1 ? `<p class="hint">התחנה שלפני: ${esc(leg.stops.at(-2).name)}</p>` : ""}
     </section>
@@ -675,7 +682,7 @@ function activeHtml() {
     ${alertsHtml()}
     <button type="button" class="confirm ${t.aboard ? "yes" : "no"}" id="aboardBtn" aria-pressed="${t.aboard}">${t.aboard ? icons.check : ""}עליתי</button>
     ${t.aboard ? '<button type="button" class="primary" id="offBtn">ירדתי</button>' : ""}
-    ${next ? `<p class="next">אחר כך: ${lineChip(next)} ב־${clock(next.depart)} מ${where(next, next.stops[0])} ${stopNo(next.stops[0], next)}</p>${boardHtml(next)}` : ""}
+    ${next ? `<p class="next">אחר כך: ${lineChip(next)} ב־${clock(next.depart)} מ${where(next, next.stops[0])} ${stopNo(next.stops[0], next)}</p>${boardHtml(next)}${viaHtml(next)}` : ""}
     ${guestNote()}<p class="note">״עליתי״ ו״ירדתי״ מסומנים רק על ידך.</p>
     ${liveRail(t)}
     ${shareLink(t)}
@@ -798,9 +805,9 @@ function liveRows(t) {
     const next = t.legs[i + 1];
     leg.stops.forEach((s, n) => {
       const last = n === leg.stops.length - 1;
-      if (!n) rows.push(stop(leg.kind, i, s, i ? "change" : "board", where(leg, s), [lineChip(leg), platform(s), stopNo(s, leg), boardHtml(leg)].filter(Boolean).join(" ")));
+      if (!n) rows.push(stop(leg.kind, i, s, i ? "change" : "board", where(leg, s), [lineChip(leg), platform(s), leg.kind === "train" ? `<span>לכיוון ${esc(leg.headsign)}</span>` : "", stopNo(s, leg), boardHtml(leg)].filter(Boolean).join(" ")));
       else if (!last) rows.push(stop(leg.kind, i, s, "pass", esc(s.name)));
-      else rows.push(stop(next || t.walkOut >= 60 ? "walk" : "", i, s, next ? "change" : "alight", where(leg, s), (next ? "מחליפים" : "יורדים כאן") + stopNo(s, leg)));
+      else rows.push(stop(next || t.walkOut >= 60 ? "walk" : "", i, s, next ? "change" : "alight", where(leg, s), (next ? (next.kind === "train" ? `מחליפים לרכבת לכיוון ${esc(next.headsign)}` : "מחליפים") : "יורדים כאן") + stopNo(s, leg)));
     });
   });
   if (t.walkOut >= 60) rows.push({ node: "end", at: t.arrive, leg: t.legs.length, time: clock(t.arrive), title: esc(t.to.label), to: "" });
@@ -1086,7 +1093,7 @@ function walkHtml() {
     <section class="walk-stop">
       <h2>${where(leg, stop)}</h2>
       <p>${stopNo(stop, leg)}${platform(stop) ? `<b class="plat">${platform(stop)}</b>` : ""}</p>${boardHtml(leg)}
-      <p class="step-line">${lineChip(leg)}<span>יוצא ב־${clock(leg.depart)}, <span id="stepUntil">${untilText(t, leg.depart)}</span></span></p>
+      <p class="step-line">${lineChip(leg)}<span>יוצא ב־${clock(leg.depart)}, <span id="stepUntil">${untilText(t, leg.depart)}</span></span></p>${viaHtml(leg)}
       ${liveHtml()}
     </section>
     ${guideHtml()}
@@ -1096,7 +1103,7 @@ function walkHtml() {
     ${signHtml(t, stop)}
     <a class="ghost-btn" target="_blank" rel="noopener" href="${esc(mapsLink(stop))}">נווט בגוגל מפות</a>
     ${walking ? '<p class="walk-note" id="walkNote" role="status"></p>' : ""}
-    <p class="note">המסלול במפה הוא לפי רחובות, והחץ מראה את הכיוון בקו ישר. בסוף בודקים תמיד שמספר התחנה בשלט תואם.</p>
+    <p class="note">המסלול במפה הוא לפי רחובות, והחץ מראה את הכיוון בקו ישר. ${leg.kind === "train" ? "בתחנה בודקים בשלט את השעה, היעד והרציף." : "בסוף בודקים תמיד שמספר התחנה בשלט תואם."}</p>
   </div>`;
 }
 
@@ -1502,15 +1509,37 @@ setInterval(tick, 1000);
 const returned = () => { if (document.hidden) return; keepGps(true); if (Date.now() - live.asked > 10000) live.asked = 0; autoHere(); sameHere(); tick(); newVersion(); };
 // While the search screen waits, "my position" follows the person too.
 setInterval(() => { if (!document.hidden && isHere(S.from)) autoHere(); }, 15000);
-// An app on the home screen can stay open for days on old code. On a return, a newer version is loaded, but not over a search.
+// An app on the home screen can stay open for days on old code. A newer version loads by itself on every screen, on a return and
+// every two minutes, also in the middle of a trip, and the person lands where they were. It waits only while something is being typed or signed in.
+const PARTS = ["/", "/app.js", "/rail.js", "/styles.css"];
+const RESUME = "tr:resume";
 let version = null, versionAt = 0;
 async function newVersion() {
   if (Date.now() - versionAt < 60000) return;
   versionAt = Date.now();
-  const tag = await fetch("/app.js", { method: "HEAD", cache: "no-store" }).then((r) => (r.ok ? r.headers.get("etag") : null), () => null);
-  if (version && tag && tag !== version && !document.hidden && (S.view === "active" || (S.view === "home" && !S.to && !view.contains(document.activeElement?.closest("input"))))) return location.reload();
+  const tags = await Promise.all(PARTS.map((path) => fetch(path, { method: "HEAD", cache: "no-store" }).then((r) => (r.ok ? (r.headers.get("etag") ?? "").replace("W/", "") : null), () => null)));
+  if (tags.includes(null)) return;
+  const tag = tags.join();
+  const busy = document.hidden || S.result?.loading || sign.busy || ["account", "places"].includes(S.view) || view.contains(document.activeElement?.closest("input"));
+  if (version && tag !== version && !busy) {
+    const { view: screen, mode, from, to, when, trip } = S;
+    try { sessionStorage.setItem(RESUME, JSON.stringify({ at: Date.now(), screen, mode, from, to, when, trip, scroll: scrollY })); } catch { return; } // nowhere to keep the place: stay
+    return location.reload();
+  }
   version ??= tag;
 }
+// After such a reload: the same screen again. Results are searched anew, so they come from the new version too.
+function resume() {
+  let kept = null;
+  try { kept = JSON.parse(sessionStorage.getItem(RESUME)); sessionStorage.removeItem(RESUME); } catch { /* nothing kept */ }
+  if (!kept || Date.now() - kept.at > 60000) return false;
+  const { mode, from, to, when, trip, screen } = kept;
+  Object.assign(S, { mode, from, to, when, trip });
+  S.view = screen === "results" ? "home" : screen;
+  requestAnimationFrame(() => window.scrollTo(0, kept.scroll ?? 0));
+  return screen === "results";
+}
+setInterval(() => { if (!document.hidden) newVersion(); }, 120000);
 newVersion();
 document.addEventListener("visibilitychange", returned);
 window.addEventListener("pageshow", (e) => { if (e.persisted) returned(); });
@@ -1551,9 +1580,11 @@ const fromEmail = params.get("from") === "email";
 if (mailCode) S.view = "account";
 else if (fromEmail) { S.view = "account"; toast("חזרת מהמייל. אם אימתת, אפשר להתחבר."); }
 else if (S.active && !history.state?.refreshed) S.view = "active"; // the logo leads to the search screen, also during a trip
+const searchAgain = !mailCode && !fromEmail && resume();
 applyDisplay();
 history.replaceState({ view: S.view }, "", location.pathname);
 render();
+if (searchAgain) runSearch();
 autoHere();
 
 account.googleEnabled().then((on) => { S.google = on; if (on) refresh("account"); });

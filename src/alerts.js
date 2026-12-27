@@ -56,6 +56,6 @@ export function shareText(t, site) {
   const to = t.to.label === HERE ? last.stops.at(-1).name : t.to.label;
   const date = t.date.split("-").reverse().join(".");
   const legs = t.legs.map((l) =>
-    `• ${lineName(l)}: עלייה ${hhmm(l.depart)} ב${place(l, l.stops[0])}, ירידה ${hhmm(l.arrive)} ב${place(l, l.stops.at(-1))}`);
+    `• ${lineName(l)}${l.kind === "train" && l.headsign ? ` לכיוון ${l.headsign}` : ""}: עלייה ${hhmm(l.depart)} ב${place(l, l.stops[0])}, ירידה ${hhmm(l.arrive)} ב${place(l, l.stops.at(-1))}`);
   return [`הנסיעה שלי אל ${to}, ${date}`, `יציאה ${hhmm(first.depart - t.walkIn)}, הגעה ${hhmm(t.arrive)} (לפי הלוח, לא בזמן אמת)`, ...legs, site].join("\n");
 }

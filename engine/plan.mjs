@@ -321,7 +321,7 @@ function departures(find, time, limit) {
 function describe(net, j) {
   const legs = j.rides.map(([l, start, board, off]) => {
     const [kind, line, operator, sign] = net.lines[l];
-    // Train headsigns in the feed are train numbers; the last station is what people look for.
+    // Train headsigns in the feed are numbers that differ from the ones on station boards; the last station is what people look for.
     const headsign = kind === 1 ? net.stops[net.lineStops[net.stopOff[l + 1] - 1]][0] : sign;
     const stops = [];
     for (let p = board; p <= off; p++) {
@@ -330,7 +330,7 @@ function describe(net, j) {
       stops.push({ name, city, platform, code, lat: +net.lat[at].toFixed(5), lon: +net.lon[at].toFixed(5), time: start + (p === board ? net.lineDep[p] : net.lineArr[p]) });
     }
     // start is when the ride leaves its first stop: live services name a ride by it.
-    return { kind: KIND_NAMES[kind], line, operator, headsign, ...(kind === 1 && sign ? { number: sign } : {}), start, depart: stops[0].time, arrive: stops.at(-1).time, stops };
+    return { kind: KIND_NAMES[kind], line, operator, headsign, start, depart: stops[0].time, arrive: stops.at(-1).time, stops };
   });
   for (let i = 1; i < legs.length; i++) {
     const a = net.lineStops[j.rides[i - 1][3]], b = net.lineStops[j.rides[i][2]];

@@ -221,6 +221,9 @@ details time{color:var(--soft)}
 #view .rail-sign span{color:#fff;font-size:.95rem}
 #view .rail-sign a{color:#9ecbff;padding:6px 0}
 .from-to{display:block;font-weight:700}
+.station-no{display:inline-block;margin-inline-end:6px;color:var(--soft);font-size:.84rem;font-variant-numeric:tabular-nums}
+.via{display:block;margin-top:6px;color:var(--soft);font-size:.92rem;line-height:1.5}
+.train-line{grid-column:1/-1;display:grid;gap:3px;padding-top:10px;border-top:1px solid var(--rule)}
 .hint{display:flex;align-items:center;gap:6px;color:var(--soft)}
 .hint svg{width:19px;height:19px}
 .walk{text-align:center;gap:6px;padding-top:10px}
