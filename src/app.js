@@ -1532,7 +1532,7 @@ async function newVersion() {
 function resume() {
   let kept = null;
   try { kept = JSON.parse(sessionStorage.getItem(RESUME)); sessionStorage.removeItem(RESUME); } catch { /* nothing kept */ }
-  if (!kept || Date.now() - kept.at > 60000) return false;
+  if (!kept || Date.now() - kept.at > 600000) return false; // a slow network can take a while to reload
   const { mode, from, to, when, trip, screen } = kept;
   Object.assign(S, { mode, from, to, when, trip });
   S.view = screen === "results" ? "home" : screen;

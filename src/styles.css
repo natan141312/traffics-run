@@ -664,3 +664,5 @@ html[data-display=big]{font-size:118%}
 .walk-steps{list-style:decimal;padding-inline-start:22px}
 .walk-steps li{padding:5px 0}
 .walk-steps small{color:var(--soft);margin-inline-start:8px}
+/* .rail .node span would grey out the text on a coloured chip */
+#view .rail .node .chip,#view .rail .node .chip b{color:#fff}
