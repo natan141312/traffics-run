@@ -41,7 +41,7 @@ export function boardScreens({ S, $, view, esc, icons, api, clock, dayName, isra
 
   /* ---------- departures from a station ---------- */
   const depRow = (d, date) => {
-    const where = [d.train ? `רכבת ${esc(d.train)}` : esc(d.operator), d.platform ? `רציף ${esc(d.platform)}` : "", d.code && d.kind !== "train" ? `תחנה ${esc(d.code)}` : ""].filter(Boolean).join(" · ");
+    const where = [esc(d.operator), d.platform ? `רציף ${esc(d.platform)}` : "", d.code ? `תחנה ${esc(d.code)}` : ""].filter(Boolean).join(" · ");
     return `<li><button type="button" data-line="${d.id}">${chip(d)}<span><b>אל ${esc(d.to)}</b><small>${where}</small></span><time>${clock(d.time)}${d.time >= 86400 ? `<small>${dayName(date, d.time)}</small>` : ""}</time></button></li>`;
   };
 
