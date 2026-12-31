@@ -84,7 +84,7 @@ export function boardScreens({ S, $, view, esc, icons, api, clock, dayName, isra
     if (S.lineQuery) load("found", S.lineQuery, "lines", { q: S.lineQuery }, drawFound);
   };
 
-  function boardHtml() {
+  function linesHtml() {
     const tab = (key, title, sub) => `<button type="button" data-tab="${key}" aria-pressed="${S.boardTab === key}"><b>${title}</b><span>${sub}</span></button>`;
     return `${bar("קווים ויציאות", "לפי הלוח")}
     <div class="page">
@@ -98,7 +98,7 @@ export function boardScreens({ S, $, view, esc, icons, api, clock, dayName, isra
     </div>`;
   }
 
-  function bindBoard() {
+  function bindLines() {
     bindBack();
     view.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => { S.boardTab = b.dataset.tab; render(); }));
     if (S.boardTab === "stop") {
@@ -130,7 +130,7 @@ export function boardScreens({ S, $, view, esc, icons, api, clock, dayName, isra
     box.innerHTML = `${dayPick(d)}
       ${d.variants.length > 1 ? `<div class="modes" role="group" aria-label="חלופות של הקו">${d.variants.map((v, i) => `<button type="button" data-variant="${i}" aria-pressed="${i === d.variant}"><b>${i ? `חלופה ${i + 1}` : "המסלול העיקרי"}</b><span>${v.stops} תחנות · ${v.trips} יציאות</span></button>`).join("")}</div>` : ""}
       <h2>יציאות מהתחנה הראשונה</h2>
-      ${d.times.length ? `<ul class="times">${d.times.map((t) => `<li class="${t < now ? "past" : ""}">${clock(t)}${t >= 86400 ? `<small>${dayName(d.date, t)}</small>` : ""}</li>`).join("")}</ul>` : `<p class="note">${d.outOfRange ? "אין לוח זמנים לתאריך הזה." : "אין יציאות ביום הזה. אפשר לבחור יום אחר."}</p>`}
+      ${d.times.length ? `<ul class="dep-times">${d.times.map((t) => `<li class="${t < now ? "past" : ""}">${clock(t)}${t >= 86400 ? `<small>${dayName(d.date, t)}</small>` : ""}</li>`).join("")}</ul>` : `<p class="note">${d.outOfRange ? "אין לוח זמנים לתאריך הזה." : "אין יציאות ביום הזה. אפשר לבחור יום אחר."}</p>`}
       <h2>התחנות לפי הסדר</h2>
       <ul class="line-stops">${d.stops.map((s) => `<li><button type="button" data-stop="${esc(s.id)}" data-name="${esc(placeLabel(s))}"><span><b>${esc(s.name)}</b><small>${esc(s.city)}${s.code && d.kind !== "train" ? ` · תחנה ${esc(s.code)}` : ""}</small></span><time>${s.after ? `+${Math.round(s.after / 60)} דק׳` : "מוצא"}</time></button></li>`).join("")}</ul>
       ${status(slot)}`;
@@ -152,5 +152,5 @@ export function boardScreens({ S, $, view, esc, icons, api, clock, dayName, isra
     <div class="page"><div id="lineResult" class="page-part"></div>${NOTE}</div>`;
   const bindLine = () => { bindBack(); showLine(); };
 
-  return { boardHtml, bindBoard, lineHtml, bindLine };
+  return { linesHtml, bindLines, lineHtml, bindLine };
 }

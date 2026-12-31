@@ -102,6 +102,10 @@ Full notes: `D:\programs\מנוע סדרות\traffic-run-compare-handoff.md`. On
 - Trains are searched by train number. No "near me" for stations, no real-time.
 - Checked on the local server at 375px and desktop, day and night. Not checked on a real phone. Publishing to live needs the owner's yes.
 
+## Home screen icon and refresh by the logo (24.12.2026, published with the owner's yes)
+- App icons and favicon: the header logo's mark (`src/art/mark.png`) on white. Icon addresses carry `?v=2`; raise it whenever the pictures change. iPhones keep the icon from the day the app was added, so it must be removed and added again.
+- Tapping the header logo plays the opening screen, reloads and lands on the search screen, also during a trip. With no connection it only goes to the search screen, because a reload would lose the app.
+
 ## Rules
 - Work on `redesign`, deploy the preview only. Merge to `main` or deploy production only after the owner approves that change.
 - Keep the labels מוביט / רכבת / הייבריד / נסיעה פעילה and the "Crafted by Malka Systems" footer. Route colours: green board, yellow change, blue get off. "עליתי" red unmarked, green marked.
@@ -121,5 +125,43 @@ When the context is about half full, or a phase ends: update this file, commit, 
 - Address: https://trafficrun.vercel.app (23.12, added to Vercel and Firebase authorized domains). The old traffics-run.vercel.app still works. traffic-run.vercel.app belongs to someone else.
 
 ## Address and business search (23.12)
-- `api/places` -> `server/geocode.mjs` -> Photon (OpenStreetMap, free, no key, fair use, no availability guarantee). Address endpoints cannot be saved or kept in recents (no stop id). Coordinates are accepted only inside Israel.
+- (Since 25.12 only the backup, see "Our own places database".) `api/places` -> `server/geocode.mjs` -> Photon (OpenStreetMap, free, no key, fair use, no availability guarantee). Address endpoints cannot be saved or kept in recents (no stop id). Coordinates are accepted only inside Israel.
 - Google sign-in shows "The requested action is invalid" on hosts missing from Firebase authorized domains (seen: traffics-run-redesign.vercel.app).
+
+## Live times, own position and the way to the stop (24.12) — published on the owner's request
+- Order of truth for times: the phone on board, SIRI (off, no key), bus positions from Open Bus Stride (6 minutes at most), the timetable. Rule from the owner: equal to the timetable keeps it, different shows the source. See README.
+- The get-off alert follows the same order. A phone more than 1.5 km from the stop is never told to get off there.
+- "המיקום שלי" is read again at every search older than a minute, and the watch restarts on every return to the app. Allowed once (`tr:loc`), it starts by itself in an active trip. iPhone may still ask again: that is Safari's decision.
+- Walk screen: street route and map, wrong-stop warning, and on arrival the floor, platform and line. The official data has one point per station and no train platforms, so there is no indoor route.
+- After every schedule refresh run `node tools/build_refs.mjs`, or new lines will have no live time (about 9% of lines have none already).
+- Not checked: a real phone, compass, and long background on iPhone.
+
+## Fastest way, walking and favourite places (24.12) — approved by the owner by voice, publish with tests
+- `engine/plan.mjs`: hybrid now puts the fastest arrival first, whatever it rides, and keeps a sensible train route on the list (before: the train won even when far slower). `walkOnly` offers walking up to 30 minutes, or longer only when it beats every ride. Rides far longer than the walk are dropped. A change from bus to train keeps 5 minutes.
+- The walking card shows an estimate; a tap asks `api/walk` for the street route and map.
+- `src/places.js` (tested): home, work and other places. On this device only: guests until the site is closed, signed in under `tr:places:<uid>`. Not synced between devices: that needs a Firestore rule. Recent searches now keep addresses too, never the person's own position.
+- Not checked: a real phone, a real signed-in account.
+
+## Photo of the stop sign (24.12, published 25.12 with the owner's yes)
+- `src/sign.js` reads the number with Tesseract (Apache-2.0, bundled in `src/vendor/ocr`, about 7 MB, loaded on the first photo only). The photo stays on the phone.
+- `checkSign` compares the number with the trip's stop, the stops around it, and the position. Checked on made-up signs only, not on photos of real ones.
+
+## Trip map and a position that restarts itself (24.12, published 25.12 with the owner's yes)
+- `keepGps` does what leaving and entering the app did: a new watch on every return, one more question after 5 quiet seconds, a restart after 15. A denial that a phone sends around leaving the app no longer switches the position off (`refusal` in `src/gps.js`).
+- `guideHtml` and `drawWalk` serve both the trip screen and the full walking screen. At the stop they switch by themselves to the wait ("מגיע בעוד", "מגיע עכשיו").
+- `data/platforms.json`: numbered train platforms from OpenStreetMap, made by `tools/build_platforms.mjs`. Bus platforms of one station share one official point.
+- `newVersion` reloads an app left open on old code, only from the trip screen or an empty search screen.
+
+## Our own places database (25.12) — connected at the owner's request
+- `api/places` -> `server/places.mjs` -> `data/places.sqlite` through `server/places-db.mjs` (built-in `node:sqlite`, server only, never sent to the phone). Photon (`server/geocode.mjs`) is asked only when the database has no full match or lacks the house number, and answers alone if the database cannot be opened.
+- About 41,000 streets, 174,000 house numbers, 168,000 businesses and institutions. A house number that is missing is placed between its neighbours and marked "מיקום משוער לפי הרחוב". Gaps: streets in many Arab towns, house numbers outside the big cities.
+- Sources and licences: OpenStreetMap contributors (ODbL), Overture Maps (CDLA-Permissive, ODbL), the Population Authority street list, Ministry of Transport stop names. The credit under the search results must stay; the database itself is under ODbL.
+- Built 24.12.2026. The build scripts and the report are in the owner's project files, `traffic-run-places/`. Each refresh adds about 47 MB to git history, so refresh rarely.
+- Roll back: publish `main` as of f8d413d.
+
+## Train platforms (27.12)
+- The owner says a platform is a must. No version of this app ever had one for trains: the official timetable (GTFS) leaves it empty.
+- Israel Railways shows platforms on its own site only. In 9/2026 it threatened to sue the Better Rail app over direct use of its API, so its API is not used here. The Ministry's SIRI feed has the field `ArrivalPlatformName`; it needs a key and a fixed address.
+- Until then `src/rail.js` shows how the station's board names the train, the platforms there are (OpenStreetMap, only where the list is complete), the platform itself where there is only one, and a link to the railway's site. It is worked out from the station code, so stored trips have it too. No platform is ever guessed.
+- 27.12, from the field: the 07:23 from Haifa Center to Modi'in was 121 in our timetable and 115 on the station's board. The timetable's train numbers are therefore never shown. Time, last station and stops on the way matched.
+- A newer version now loads by itself on every screen, on a return and every two minutes, also during a trip, and returns to the same screen (`newVersion`, `resume` in `src/app.js`).

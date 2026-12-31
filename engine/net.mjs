@@ -138,3 +138,47 @@ export function nearbyPlaces(net, lat, lon, { trainOnly = false, limit = 6 } = {
 }
 
 const publicPlace = ({ id, name, city, train }) => ({ id, name, city, train });
+
+// Streets, from the bus stop names ("street/cross street"), with the stops' positions.
+// A fallback for addresses the free map does not know: every Israeli bus stop is named after its street.
+const STREET_PREFIX = /^(שדרות|שד|רחוב|רח|דרך)\s+/;
+const STREET_WORDS = new Set(["שדרות", "שד", "רחוב", "רח", "דרך"]);
+const core = (name) => normalize(name).replace(STREET_PREFIX, "");
+function streetIndex(net) {
+  if (net.streets) return net.streets;
+  net.streets = new Map();
+  for (let s = 0; s < net.stops.length; s++) {
+    const [rawName, city] = net.stops[s];
+    if (!city || net.stopKind[s] === 1) continue;
+    for (const part of rawName.split("/")) {
+      const name = part.trim(), c = core(name);
+      if (c.length < 2 || /\d/.test(c)) continue;
+      const key = `${c}|${city}`;
+      let st = net.streets.get(key);
+      if (!st) net.streets.set(key, (st = { name, city, core: c, search: ` ${c} ${normalize(city)}`, points: [] }));
+      // The longer spelling is the full one ("שדרות רובע יזרעאל" over "רובע יזרעאל").
+      if (name.length > st.name.length) st.name = name;
+      st.points.push(s);
+    }
+  }
+  return net.streets;
+}
+
+// Streets whose name and town carry every typed word (house numbers left out), best first.
+export function findStreets(net, q, limit = 3) {
+  const words = normalize(q).split(" ").filter((w) => w && !/^\d+[א-ת]?$/.test(w) && !STREET_WORDS.has(w));
+  if (!words.length) return [];
+  const hits = [];
+  for (const st of streetIndex(net).values()) {
+    if (!words.every((w) => st.search.includes(` ${w}`))) continue;
+    const typedStreet = words.filter((w) => !normalize(st.city).split(" ").includes(w)).join(" ");
+    hits.push([st, (st.core === typedStreet ? 1000 : 0) + st.points.length]);
+  }
+  return hits.sort((a, b) => b[1] - a[1]).slice(0, limit).map(([st]) => {
+    // The stop nearest the middle of the street's stops: a point that is on the street.
+    const mLat = st.points.reduce((a, s) => a + net.lat[s], 0) / st.points.length;
+    const mLon = st.points.reduce((a, s) => a + net.lon[s], 0) / st.points.length;
+    const mid = st.points.reduce((best, s) => (metres(mLat, mLon, net.lat[s], net.lon[s]) < metres(mLat, mLon, net.lat[best], net.lon[best]) ? s : best));
+    return { name: st.name, city: st.city, lat: +net.lat[mid].toFixed(5), lon: +net.lon[mid].toFixed(5) };
+  });
+}

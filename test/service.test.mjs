@@ -51,10 +51,17 @@ test("the clock is Israel's, whatever the server's zone", () => {
 
 test("Safed to a street in Tel Aviv: bus, train, bus as one unbroken route", () => {
   const { trips } = route({ from: id("תחנה מרכזית צפת"), to: id("כיכר דיזנגוף"), date, time: "08:00" }, net);
-  const kinds = trips[0].legs.map((l) => l.kind);
+  assert.equal(trips[0].arrive, Math.min(...trips.map((t) => t.arrive)));
+  const kinds = trips.map((t) => t.legs.map((l) => l.kind)).find((k) => k.includes("train"));
   assert.equal(kinds[0], "bus");
-  assert.ok(kinds.includes("train"));
   assert.equal(kinds.at(-1), "bus");
+});
+
+test("a few hundred metres: walking is offered first, and no train tour", () => {
+  const { trips, walk } = route({ from: { lat: 32.0753, lon: 34.7748 }, to: { lat: 32.079, lon: 34.7765 }, date, time: "08:00" }, net);
+  assert.equal(Math.round(walk.seconds / 60), 8);
+  assert.ok(walk.first);
+  assert.ok(trips.every((t) => t.arrive - t.depart <= walk.seconds * 2 + 600));
 });
 
 test("every stop in a real route carries the number on its sign", () => {
