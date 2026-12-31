@@ -702,3 +702,24 @@ html[data-display=big]{font-size:118%}
 .walk-steps small{color:var(--soft);margin-inline-start:8px}
 /* .rail .node span would grey out the text on a coloured chip */
 #view .rail .node .chip,#view .rail .node .chip b{color:#fff}
+
+/* polish: type, sticky page headers, glass tab bar, press feedback, loading rows, wide home */
+h1,h2{text-wrap:balance}
+time,.big-times,.dep-times{font-variant-numeric:tabular-nums}
+.bar{position:sticky;top:0;z-index:15}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  .tabs{background:color-mix(in srgb,var(--card) 82%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4)}
+}
+@media (prefers-reduced-motion:no-preference){
+  :is(.primary,.ghost-btn,.pill,.board-entry,.modes button,.trip-link,.deps button,.line-stops button){transition:scale .12s ease-out,background-color .12s}
+  :is(.primary,.ghost-btn,.pill,.board-entry,.modes button):active{scale:.97}
+  .skeleton li{animation:pulse 1.2s ease-in-out infinite alternate}
+}
+:is(.trip-link,.deps button,.line-stops button):active{background:var(--hover)}
+.skeleton{display:grid;gap:8px;padding:0;list-style:none}
+.skeleton li{height:64px;border-radius:14px;background:var(--card);border:1.5px solid var(--rule)}
+@keyframes pulse{to{opacity:.45}}
+@media (min-width:900px){
+  .view-home .page{max-width:920px;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;grid-auto-flow:row dense}
+  .view-home .page>:is(.places,.first-run,.explain,.alerts,.note){grid-column:1/-1}
+}

@@ -23,7 +23,7 @@ export function boardScreens({ S, $, view, esc, icons, api, clock, dayName, isra
     draw(slot);
   }
   const status = (slot) => (slot.error ? `<p class="form-error" role="alert">${slot.error}</p><button type="button" class="ghost-btn" data-again>ניסיון נוסף</button>`
-    : slot.loading ? '<p class="note" role="status">טוען…</p>' : "");
+    : slot.loading ? '<p class="sr" role="status">טוען…</p><ul class="skeleton" aria-hidden="true"><li></li><li></li><li></li></ul>' : "");
 
   const chip = (x) => `<span class="chip ${x.kind}">${icons[x.kind]}<b>${x.line ? esc(x.line) : KINDS[x.kind]}</b></span>`;
   const dayPick = (data) => (data ? `<label class="day-pick">יום<input type="date" id="day" min="${data.first}" max="${data.last}" value="${esc(data.date)}"/></label>` : "");

@@ -106,6 +106,10 @@ Full notes: `D:\programs\מנוע סדרות\traffic-run-compare-handoff.md`. On
 - App icons and favicon: the header logo's mark (`src/art/mark.png`) on white. Icon addresses carry `?v=2`; raise it whenever the pictures change. iPhones keep the icon from the day the app was added, so it must be removed and added again.
 - Tapping the header logo plays the opening screen, reloads and lands on the search screen, also during a trip. With no connection it only goes to the search screen, because a reload would lose the app.
 
+## Merge and polish (1.1.2027) — redesign preview only
+- origin/main (8b77733) merged into redesign. Light CSS polish: sticky page headers, glass tab bar, press feedback, skeleton rows, two-column home from 900px. No Three.js, parallax or full-bleed: they add weight and help nobody find a bus.
+- OPEN: data/net.bin.gz starts 2026-12-21 and ends 2027-01-03. Rebuild needs a fresh feed download (owner's yes). origin/main has had no "Refresh schedules" commit since 23.12: check the scheduled task, live data ends about 4.1.
+
 ## Rules
 - Work on `redesign`, deploy the preview only. Merge to `main` or deploy production only after the owner approves that change.
 - Keep the labels מוביט / רכבת / הייבריד / נסיעה פעילה and the "Crafted by Malka Systems" footer. Route colours: green board, yellow change, blue get off. "עליתי" red unmarked, green marked.
